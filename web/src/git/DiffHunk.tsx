@@ -12,9 +12,14 @@ interface Props {
   language?: string | null
   // `wrap` controls whether long lines wrap inside the hunk block (default,
   // matches the page-no-horizontal-scroll behaviour) or scroll horizontally
-  // inside the hunk body. Plumbed from the page-level wrap toggle, which
-  // reads/writes `localStorage["explorer.wrap"]` (shared with file viewer).
+  // inside the shared filediff-body container. Plumbed from the page-level
+  // wrap toggle, which reads/writes `localStorage["explorer.wrap"]`.
   wrap?: boolean
+  // `gutterStyle` overrides the locally-computed gutter widths when provided.
+  // FileDiffCard passes normalised widths (max across all loaded hunks) so
+  // every hunk's code-text column starts at the same horizontal offset in
+  // the shared scroll container.
+  gutterStyle?: CSSProperties
 }
 
 // DiffHunk renders one unified-diff hunk: a header row followed by the hunk's
@@ -25,14 +30,14 @@ interface Props {
 // This is an acknowledged approximation, matching how GitHub-style diffs
 // render. The marker is a SIBLING span outside the highlighted content so the
 // diff palette governs its colour, not the grammar.
-export default function DiffHunk({ hunk, language, wrap = true }: Props) {
+export default function DiffHunk({ hunk, language, wrap = true, gutterStyle: gutterStyleProp }: Props) {
   const headerText = `@@ -${hunk.old_start},${hunk.old_lines} +${hunk.new_start},${hunk.new_lines} @@${hunk.header ? ' ' + hunk.header : ''}`
   const useHljs = !!language && lowlight.registered(language)
   const lineNumbers = computeLineNumbers(hunk)
-  const gutterStyle = gutterWidthStyle(lineNumbers)
+  const gutterStyle = gutterStyleProp ?? gutterWidthStyle(lineNumbers)
   return (
     <div className="diff-hunk" role="group" aria-label={headerText}>
-      <div className="diff-hunk-header">{headerText}</div>
+      <div className="diff-hunk-header"><span>{headerText}</span></div>
       <pre className={`diff-hunk-body ${wrap ? 'wrap-on' : 'wrap-off'}`}>
         {/*
           The inner wrapper sizes to the longest line's intrinsic width when

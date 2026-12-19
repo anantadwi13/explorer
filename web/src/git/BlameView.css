@@ -11,6 +11,8 @@
   border-radius: var(--radius-lg);
   background: var(--bg-panel);
   overflow: hidden;
+  /* Lets the pinned headers size themselves to the visible width (100cqi). */
+  container-type: inline-size;
 }
 
 .blame-state {
@@ -188,15 +190,41 @@
   font-size: 0.85rem;
   line-height: 1.5;
   padding: 0;
-  overflow: hidden;
+  /* overflow: clip (not hidden) so sticky .blame-gutter inside looks through
+     this element to the .blame-view scroll container. overflow: hidden would
+     be treated as a scroll container by sticky, trapping the gutter here. */
+  overflow: clip;
   /* `--blame-gutter-w` is set inline per blame view (digit count of
      total_lines + 1ch padding). Falls back to 4ch so a stripped-down test
      render still has a sensible gutter. */
   --blame-gutter-w: 4ch;
 }
 
-.blame-view.wrap-off .blame-chunk-body {
+/* In wrap-off mode, .blame-view is the single horizontal scroll container for
+   all chunks — all chunks share one scroll position. Individual chunk bodies
+   must NOT have their own overflow-x so sticky positioning of the gutter
+   looks through them to .blame-view. */
+.blame-view.wrap-off {
   overflow-x: auto;
+  /* No rubber-band stretch at the ends: it distorts the pinned columns. */
+  overscroll-behavior-x: none;
+}
+
+/* Every chunk must be as wide as the longest line. A sticky element cannot
+   leave its parent, so a chunk only as wide as the viewport would let its
+   metadata and gutter scroll away. */
+.blame-view.wrap-off .blame-chunks {
+  width: max-content;
+  min-width: 100%;
+}
+
+/* Status pills and the stacked (mobile) metadata header stay in view. */
+.blame-view.wrap-off .blame-dirty-banner,
+.blame-view.wrap-off .blame-chunk-meta {
+  position: sticky;
+  left: 0;
+  width: 100cqi;
+  box-sizing: border-box;
 }
 
 /* The chunk-lines grid is the single positioning context for all lines in
@@ -212,6 +240,16 @@
 .blame-chunk-lines {
   display: grid;
   grid-template-columns: var(--blame-gutter-w) minmax(0, max-content) 1fr;
+  height: 100%;
+}
+
+/* Carries the gutter background and divider down to the bottom of a chunk
+   whose metadata is taller than its code. */
+.blame-chunk-lines::after {
+  content: '';
+  grid-column: 1;
+  background: var(--line-soft);
+  border-right: 1px solid var(--line);
 }
 
 .blame-view.wrap-off .blame-chunk-lines {
@@ -223,7 +261,7 @@
   display: grid;
   grid-template-columns: subgrid;
   grid-column: 1 / -1;
-  align-items: baseline;
+  /* Cells stretch (the grid default) so the gutter fills wrapped lines. */
 }
 
 .blame-gutter {
@@ -263,12 +301,12 @@
   padding-bottom: 6px;
 }
 
-/* In wrap-off mode, pin the line-number gutter to the left edge of the
-   scrolling chunk body so a horizontally-scrolled long line still shows
-   its number. Sticky is relative to `.blame-chunk-body` (the scrolling
-   ancestor) because the gutter participates in the chunk's single grid
-   via subgrid — not its own per-line grid. */
-.blame-view.wrap-off .blame-gutter {
+/* In wrap-off mode, pin the line-number gutter. Sticky is now relative to
+   .blame-view (the shared scroll container). On mobile there is no meta
+   column, so left: 0 is correct. The desktop override below adds the meta
+   column offset. */
+.blame-view.wrap-off .blame-gutter,
+.blame-view.wrap-off .blame-chunk-lines::after {
   position: sticky;
   left: 0;
   z-index: 1;
@@ -277,17 +315,36 @@
 /* Uncommitted chunks: keep the gutter opaque (so it occludes scrolled
    text in wrap-off) but layer the amber chunk tint on top via
    background-image, matching how DiffHunk handles add/del tinted rows. */
-.blame-chunk-uncommitted .blame-gutter {
+.blame-chunk-uncommitted .blame-gutter,
+.blame-chunk-uncommitted .blame-chunk-lines::after {
   background-color: var(--line-soft);
   background-image: linear-gradient(var(--blame-uncommitted-bg), var(--blame-uncommitted-bg));
+}
+
+/* Stacked header: commit id and subject on the first line, author and date
+   always on the line below. */
+@media (max-width: 767px) {
+  .blame-meta-subject {
+    flex: 1 1 0;
+  }
+  .blame-meta-break {
+    flex-basis: 100%;
+    height: 0;
+    overflow: hidden;
+  }
 }
 
 @media (min-width: 768px) {
   /* Desktop: three-column layout with the metadata column on the left.
      `min-content` keeps the metadata's intrinsic width but a max width
      prevents long subjects from squeezing the code cell. */
+  /* One value for both the column track and the gutter's sticky offset. */
   .blame-chunk {
-    grid-template-columns: minmax(180px, 240px) 1fr;
+    --blame-meta-w: 240px;
+    grid-template-columns: var(--blame-meta-w) minmax(0, 1fr);
+  }
+  .blame-view.wrap-off .blame-chunk {
+    grid-template-columns: var(--blame-meta-w) 1fr;
   }
   .blame-chunk-meta {
     border-bottom: none;
@@ -305,12 +362,30 @@
   .blame-chunk-meta-row .blame-meta-sep {
     display: none;
   }
-  /* In wrap-off mode, pin the metadata column too so it stays readable
-     when the user scrolls the code cell horizontally. */
+  /* In wrap-off mode, pin the metadata column to the left edge of .blame-view
+     (the shared scroll container). z-index 2 keeps it above the gutter. */
   .blame-view.wrap-off .blame-chunk-meta {
-    position: sticky;
-    left: 0;
+    width: auto;
     z-index: 2;
     background: var(--bg-soft);
+  }
+  /* Opaque base plus the tint, so uncommitted chunks keep their colour. */
+  .blame-view.wrap-off .blame-chunk-uncommitted .blame-chunk-meta {
+    background-image: linear-gradient(var(--blame-uncommitted-bg), var(--blame-uncommitted-bg));
+  }
+
+  /* Pin the line-number gutter to the right of the meta column. */
+  .blame-view.wrap-off .blame-gutter,
+  .blame-view.wrap-off .blame-chunk-lines::after {
+    left: var(--blame-meta-w);
+  }
+}
+
+/* Mobile layout: the gutter is the leftmost pinned cell. Cover any sliver
+   between it and the scroll edge (see DiffHunk.css). */
+@media (max-width: 767px) {
+  .blame-view.wrap-off .blame-gutter,
+  .blame-view.wrap-off .blame-chunk-lines::after {
+    box-shadow: -4px 0 0 var(--line-soft);
   }
 }
