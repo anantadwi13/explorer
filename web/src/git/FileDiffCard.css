@@ -93,9 +93,33 @@
 .filediff-add { color: var(--color-diff-add-fg); }
 .filediff-del { color: var(--color-diff-del-fg); }
 
+.filediff-card.is-expanded > .filediff-toggle {
+  border-bottom: 1px solid var(--line);
+}
+
 .filediff-body {
-  border-top: 1px solid var(--line);
   padding: 0.75rem;
+}
+
+/* One box around all of a file's hunks, the same in both wrap modes. The
+   spacing is outside the box, so scrolled code has no gap to show through. */
+.filediff-body:has(> .diff-hunk) {
+  margin: 0.75rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.filediff-body:has(> .diff-hunk):not(.wrap-off) {
+  overflow: clip;
+}
+
+.filediff-body:has(> .diff-hunk) > :not(.diff-hunk) {
+  margin: 0.75rem;
+}
+
+.filediff-body:has(> .diff-hunk) > .filediff-pager {
+  width: calc(100% - 1.5rem);
 }
 
 /* In wrap-off mode, the body becomes the single horizontal scroll container

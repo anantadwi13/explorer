@@ -97,8 +97,13 @@ const CURSOR_INJECT = `
 `;
 
 async function captureFrame(idx) {
-  const { data } = await send('Page.captureScreenshot', { format: 'png' });
+  // A screenshot requested while a page is reloading may never be answered,
+  // so give up after a second and let the frame loop try again.
+  const shot = await Promise.race([send('Page.captureScreenshot', { format: 'png' }), sleep(1000)]);
+  if (!shot) return false;
+  const { data } = shot;
   writeFileSync(`${outDir}/frame_${String(idx).padStart(4, '0')}.png`, Buffer.from(data, 'base64'));
+  return true;
 }
 
 async function evalJs(expression) {
@@ -239,7 +244,7 @@ ws.on('open', async () => {
     // run and break selectors like `a.row[…]` that only exist in list view.
     await send('Page.addScriptToEvaluateOnNewDocument', {
       source:
-        `try { localStorage.setItem('explorer.theme', 'light'); } catch (e) {}\n` +
+        `try { if (location.hash !== '#deeplink') localStorage.setItem('explorer.theme', 'light'); } catch (e) {}\n` +
         `try { localStorage.setItem('explorer.view', 'list'); } catch (e) {}\n` +
         CURSOR_INJECT,
     });
@@ -256,7 +261,7 @@ ws.on('open', async () => {
     const frameTask = (async () => {
       while (!stopped) {
         const t0 = Date.now();
-        await captureFrame(frameIdx++);
+        if (await captureFrame(frameIdx)) frameIdx++;
         const elapsed = Date.now() - t0;
         if (elapsed < FRAME_INTERVAL) await sleep(FRAME_INTERVAL - elapsed);
       }
@@ -360,6 +365,11 @@ ws.on('open', async () => {
       // pill — the banner + status row exercise the path-filter UI too.
       await moveAndClickSelector('a.file-last-commit-history', 500);
       await sleep(2000);
+
+      // Scene 7: open a deep link in a fresh page load — the sidebar tree
+      // auto-expands `b/` and highlights `new.txt` with no clicks.
+      await send('Page.navigate', { url: baseUrl + '/view/b/new.txt#deeplink' });
+      await sleep(2500);
     } else {
       // ====================================================================
       // MOBILE TIMELINE — 390x720, served against testdata/sample-repo.
@@ -453,6 +463,13 @@ ws.on('open', async () => {
       await moveAndClickSelector('a.tree-row[href$="/view/b/new.txt"]', 500, { minX: 0 });
       await sleep(1500);
       await moveAndClickButtonText('Blame', '[role="tablist"]', 450);
+      await sleep(2000);
+
+      // Scene 8: open a deep link in a fresh page load, then open the drawer —
+      // the tree already has `b/` expanded and `new.txt` highlighted.
+      await send('Page.navigate', { url: baseUrl + '/view/b/new.txt#deeplink' });
+      await sleep(1500);
+      await moveAndClickSelector('button[aria-label="Open folders"]', 500);
       await sleep(2000);
     }
 

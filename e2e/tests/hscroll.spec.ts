@@ -52,7 +52,8 @@ test('diff hunks share one scroll and stay pinned at the far end', async ({ page
 
   const r = await page.locator('.filediff-body').evaluate((el) => {
     el.scrollLeft = el.scrollWidth
-    const left = el.getBoundingClientRect().left
+    // Measure from inside the box's border, where the gutters pin.
+    const left = el.getBoundingClientRect().left + el.clientLeft
     const x = (n: Element) => Math.round(n.getBoundingClientRect().left - left)
     const hunks = [...el.querySelectorAll('.diff-hunk')]
     return {
