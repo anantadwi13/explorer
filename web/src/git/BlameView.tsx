@@ -109,6 +109,7 @@ function fetchBlame(path: string, ref: string | undefined): Promise<BlameApiResu
 // there is no in-app invalidation trigger today (the spec's "no live
 // updates" non-goal stands; a page reload re-mounts the SPA and
 // reinitialises both maps).
+// eslint-disable-next-line react-refresh/only-export-components -- only affects hot reload in development
 export function __resetBlameCacheForTests(): void {
   blameCache.clear()
   inFlight.clear()
@@ -117,6 +118,7 @@ export function __resetBlameCacheForTests(): void {
 // __blameCacheKeysForTests returns the current cache's keys in insertion
 // (oldest→newest) order. Used by the LRU eviction test to assert eviction
 // behaviour without needing to time-slice promises across remounts.
+// eslint-disable-next-line react-refresh/only-export-components -- only affects hot reload in development
 export function __blameCacheKeysForTests(): string[] {
   return Array.from(blameCache.keys())
 }
@@ -185,6 +187,7 @@ export default function BlameView({ path, pinnedRef, wrap = true }: Props) {
     const cached = blameCacheGet(key) ?? null
     // Reset to cached value (or null) so switching paths doesn't bleed the
     // previous file's chunks into the new file's view.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional state reset when the inputs change
     setBlame(cached)
     setContent(null)
     // Clear error only when the cache has data to fall back on. A miss +

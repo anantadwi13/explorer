@@ -1,7 +1,5 @@
 import { test, expect } from '@playwright/test'
-
-// The rename commit in sample-repo: 3rd commit, sha 9626e7a127f9549c58c7b3dbf20e00b3cc65f868.
-const RENAME_SHA = '9626e7a127f9549c58c7b3dbf20e00b3cc65f868'
+import { BIN_SHA, RENAME_SHA } from '../fixture'
 
 test('rename commit header renders metadata and summary counts', async ({ page }) => {
   await page.goto(`/git/commits/${RENAME_SHA}`)
@@ -16,9 +14,6 @@ test('rename card shows old → new', async ({ page }) => {
   await expect(page.locator('.filediff-path').first()).toContainText('→')
 })
 
-// Binary commit is the 2nd commit (1181af0...).
-const BIN_SHA = '1181af037cdaba0949717afb4bf224d0c68ca15c'
-
 test('binary file card is non-expandable and shows size delta', async ({ page }) => {
   await page.goto(`/git/commits/${BIN_SHA}`)
   // Locate the row whose path is logo.png.
@@ -30,7 +25,7 @@ test('binary file card is non-expandable and shows size delta', async ({ page })
 })
 
 test('source lines for a known grammar are syntax-highlighted', async ({ page }) => {
-  // The 2nd commit (1181af0) modifies README.md (markdown grammar — registered).
+  // The 2nd commit modifies README.md (markdown grammar — registered).
   await page.goto(`/git/commits/${BIN_SHA}`)
   // Find the README.md card (it auto-expands as one of the first 3).
   const card = page.locator('.filediff-card', {

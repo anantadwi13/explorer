@@ -54,6 +54,7 @@ export function GitStatusProvider({ children }: ProviderProps) {
   useEffect(() => {
     if (!info) return
     if (!info.is_repo) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional state reset when the inputs change
       setStatus(null)
       setChangesCount(0)
       return
@@ -78,6 +79,7 @@ export function GitStatusProvider({ children }: ProviderProps) {
 // outside a <GitStatusProvider> (isolated component tests, storybook), it
 // returns a stable "no status yet" value rather than throwing. Mirrors the
 // permissive useGitInfo() behaviour.
+// eslint-disable-next-line react-refresh/only-export-components -- only affects hot reload in development
 export function useGitStatus(): GitStatusCtxValue {
   const ctx = useContext(GitStatusCtx)
   if (!ctx) {

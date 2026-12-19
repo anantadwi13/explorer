@@ -1,0 +1,67 @@
+name: test
+
+# Called by pr-build.yml and release.yml so both run the same checks.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: commit to test; empty means the triggering ref
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: go test
+        run: make test
+      - name: SPA lint and unit tests
+        working-directory: web
+        run: |
+          npm ci
+          npm run lint
+          npm test
+
+  e2e:
+    # Pinned: the Playwright version in e2e/ cannot install its browser
+    # dependencies on every release that ubuntu-latest may point at.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: build binary and fixture
+        run: make build sample-repo
+      - name: install Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: end-to-end tests
+        working-directory: e2e
+        run: npx playwright test
+      - name: upload traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: e2e/test-results/
+          if-no-files-found: ignore

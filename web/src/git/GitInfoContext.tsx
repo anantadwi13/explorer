@@ -48,6 +48,7 @@ export function GitInfoProvider({ children }: ProviderProps) {
 // a stable `info: null` value rather than throwing — every consumer already
 // has to handle the "fetch in flight" branch where `info` is null anyway, so
 // the missing-provider case routes through the same code path.
+// eslint-disable-next-line react-refresh/only-export-components -- only affects hot reload in development
 export function useGitInfo(): GitInfoCtxValue {
   const ctx = useContext(GitInfoCtx)
   if (!ctx) return { info: null }

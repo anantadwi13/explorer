@@ -225,6 +225,20 @@ If any check fails, the workflow SHALL fail and SHALL NOT create the GitHub Rele
 - **AND** the workflow fails
 - **AND** no GitHub Release is created
 
+### Requirement: Test suites gate pull requests and releases
+
+The PR build and release workflows SHALL both run, through one shared workflow, the Go tests (`make test`), the SPA lint and unit tests (`npm run lint` and `npm test` in `web/`) and the Playwright end-to-end suite against a freshly built binary. The PR build SHALL report a single `pr-ok` check that succeeds only if every other job succeeded. The release workflow SHALL NOT publish a GitHub Release unless the test jobs succeeded.
+
+#### Scenario: A failing test surfaces as a red check
+
+- **WHEN** a pull request's head commit fails lint or any Go, SPA unit or end-to-end test
+- **THEN** the `pr-ok` check fails
+
+#### Scenario: A failing test blocks a release
+
+- **WHEN** a `v*.*.*` tag points at a commit that fails any of those checks
+- **THEN** no GitHub Release is created
+
 ### Requirement: PR test builds produce per-commit artifacts
 
 For every `pull_request` event (default activity types: `opened`, `synchronize`, `reopened`) targeting any branch, a separate CI workflow SHALL build the same OS/arch matrix in both asset shapes (archive + bare binary) as the release pipeline, run the same execution smoke test (`linux/amd64` native + `linux/arm64` via QEMU) and structural archive assertion (all six targets), and upload the resulting twelve per-PR assets as **GitHub Actions workflow artifacts** — NOT as a GitHub Release.

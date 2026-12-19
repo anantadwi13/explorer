@@ -23,6 +23,7 @@ export default function ViewPage() {
 
   useEffect(() => {
     if (!path) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional state reset when the inputs change
       setKind('folder')
       return
     }

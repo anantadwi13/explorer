@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { RENAME_SHA } from '../fixture'
 
 test('commits list renders cards with subject, author, sha, time', async ({ page }) => {
   await page.goto('/git/commits')
@@ -8,7 +9,7 @@ test('commits list renders cards with subject, author, sha, time', async ({ page
   // First card is the newest commit (rename).
   const first = page.locator('.commit-card').first()
   await expect(first.locator('.commit-subject')).toHaveText(/Third commit/)
-  await expect(first.locator('.commit-sha')).toContainText('9626e7a')
+  await expect(first.locator('.commit-sha')).toContainText(RENAME_SHA.slice(0, 7))
   await expect(first.locator('.commit-author')).toHaveText('Sample Author')
 })
 

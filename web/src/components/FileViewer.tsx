@@ -117,6 +117,7 @@ export default function FileViewer({ path, pinnedRef }: Props) {
 
   useEffect(() => {
     let cancelled = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional state reset when the inputs change
     setMeta(null)
     setContent(null)
     setError(null)
