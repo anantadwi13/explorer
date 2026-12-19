@@ -136,7 +136,7 @@ jobs:
       - name: install QEMU for arm64 emulation
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-user-static
+          sudo apt-get install -y qemu-user
       - name: smoke test (linux/amd64 native)
         run: |
           set -euo pipefail
@@ -173,10 +173,10 @@ jobs:
           set -euo pipefail
           BIN="dist/explorer_${VERSION}_linux_arm64"
           chmod +x "$BIN"
-          OUT=$(qemu-aarch64-static "$BIN" --version)
+          OUT=$(qemu-aarch64 "$BIN" --version)
           EXPECTED="${VERSION} (commit ${SHORT_SHA}, built ${BUILD_DATE})"
           [ "$OUT" = "$EXPECTED" ] || { echo "arm64 version mismatch: got=$OUT expected=$EXPECTED"; exit 1; }
-          qemu-aarch64-static "$BIN" ./testdata --port 18081 &
+          qemu-aarch64 "$BIN" ./testdata --port 18081 &
           SERVER_PID=$!
           trap 'kill -TERM $SERVER_PID 2>/dev/null || true' EXIT
           ready=0
