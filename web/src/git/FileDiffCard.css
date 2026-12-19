@@ -98,6 +98,31 @@
   padding: 0.75rem;
 }
 
+/* In wrap-off mode, the body becomes the single horizontal scroll container
+   for all DiffHunk children — all hunks share one scroll position. */
+.filediff-body.wrap-off {
+  overflow-x: auto;
+  /* No rubber-band stretch at the ends: it distorts the pinned columns. */
+  overscroll-behavior-x: none;
+  /* One column as wide as the longest line in any hunk, never narrower than
+     the body. */
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+  /* No side padding: scrolled code would show through beside the pinned
+     gutters. */
+  padding-inline: 0;
+  /* Lets the pager and messages size themselves to the visible width. */
+  container-type: inline-size;
+}
+
+.filediff-body.wrap-off > :not(.diff-hunk) {
+  position: sticky;
+  left: 0.75rem;
+  width: calc(100cqi - 1.5rem);
+  margin-inline: 0.75rem;
+  box-sizing: border-box;
+}
+
 .filediff-error {
   color: var(--color-diff-del-fg);
   font-size: 0.85rem;

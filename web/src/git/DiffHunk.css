@@ -5,7 +5,11 @@
 .diff-hunk {
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  overflow: hidden;
+  /* overflow: clip (not hidden) so sticky gutter cells inside look through this
+     element to the parent .filediff-body scroll container. overflow: hidden
+     would be treated as a scroll container by sticky positioning, trapping
+     the gutters to this non-scrolling element. clip still rounds corners. */
+  overflow: clip;
   background: var(--bg-soft);
 }
 
@@ -43,7 +47,19 @@
 .diff-hunk-body.wrap-off {
   white-space: pre;
   word-break: normal;
-  overflow-x: auto;
+}
+
+/* Wrap-off: FileDiffCard.css makes every hunk as wide as the longest line, so
+   sticky cells stay pinned at any scroll position. The hunks run edge to edge,
+   and the header text stays in view while its bar spans the full width. */
+.filediff-body.wrap-off .diff-hunk {
+  border-width: 1px 0;
+  border-radius: 0;
+}
+
+.filediff-body.wrap-off .diff-hunk-header > span {
+  position: sticky;
+  left: 0.75rem;
 }
 
 /* Inner wrapper is the grid container — defines the column tracks once for
@@ -158,7 +174,9 @@
    scrolling diff body so a horizontally-scrolled long line still shows its
    numbers and type. Offsets read from `--gutter-old-w` / `--gutter-new-w`
    so they track the actual column widths set on `.diff-hunk-lines` above —
-   this is what keeps the marker aligned for 3+ digit line numbers. */
+   this is what keeps the marker aligned for 3+ digit line numbers.
+   Each offset equals the cell's unscrolled position, so nothing shifts when
+   scrolling starts. */
 .diff-hunk-body.wrap-off .diff-gutter-old {
   position: sticky;
   left: 0;
@@ -167,13 +185,13 @@
 
 .diff-hunk-body.wrap-off .diff-gutter-new {
   position: sticky;
-  left: calc(var(--gutter-old-w, 3ch) - 1px);
+  left: var(--gutter-old-w, 3ch);
   z-index: 1;
 }
 
 .diff-hunk-body.wrap-off .diff-line-marker {
   position: sticky;
-  left: calc(var(--gutter-old-w, 3ch) + var(--gutter-new-w, 3ch) - 1px);
+  left: calc(var(--gutter-old-w, 3ch) + var(--gutter-new-w, 3ch));
   z-index: 1;
 }
 
@@ -184,4 +202,23 @@
   .diff-gutter {
     padding: 0 0.25ch;
   }
+}
+
+/* At fractional display scaling, and in some mobile browsers, pinned cells
+   can miss their neighbour or the scroll edge by a few pixels and let scrolled
+   code show through. Each paints its own background leftwards to cover that;
+   the scroll container clips what falls outside. */
+.diff-hunk-body.wrap-off .diff-gutter,
+.diff-hunk-body.wrap-off .diff-line-marker {
+  box-shadow: -3px 0 0 var(--line-soft);
+}
+
+.diff-hunk-body.wrap-off .diff-line-add > .diff-gutter,
+.diff-hunk-body.wrap-off .diff-line-add > .diff-line-marker {
+  box-shadow: -3px 0 0 var(--color-diff-add-bg), -3px 0 0 var(--line-soft);
+}
+
+.diff-hunk-body.wrap-off .diff-line-del > .diff-gutter,
+.diff-hunk-body.wrap-off .diff-line-del > .diff-line-marker {
+  box-shadow: -3px 0 0 var(--color-diff-del-bg), -3px 0 0 var(--line-soft);
 }

@@ -335,7 +335,12 @@ function ChunkRow({ chunk, lines, useHljs, language, gutterDigits }: ChunkRowPro
             `.blame-line` uses `subgrid` to inherit the parent's columns —
             matches the DiffHunk pattern and is what keeps the gutter pinned
             when the user scrolls horizontally in wrap-off mode. */}
-        <div className="blame-chunk-lines">
+        {/* One auto row per line, then a last row that takes any height left
+            over when the metadata is taller than the code. */}
+        <div
+          className="blame-chunk-lines"
+          style={{ gridTemplateRows: `repeat(${lines.length}, auto) 1fr` }}
+        >
           {lines.map((text, i) => {
             const n = startLine + i
             const content = useHljs && language ? highlightLine(text, language) : text || ' '
@@ -362,7 +367,7 @@ function CommittedMeta({ chunk }: { chunk: RenderChunk }) {
       <Link to={`/git/commits/${c.sha}`} className="blame-meta-subject" title={c.subject}>
         {c.subject}
       </Link>
-      <span className="blame-meta-sep" aria-hidden="true">·</span>
+      <span className="blame-meta-sep blame-meta-break" aria-hidden="true">·</span>
       <span className="blame-meta-author">{c.author_name}</span>
       <span className="blame-meta-sep" aria-hidden="true">·</span>
       <span className="blame-meta-time" title={c.author_time}>{formatRelative(c.author_time)}</span>

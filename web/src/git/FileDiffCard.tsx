@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import * as api from '../api/client'
 import type { GitFileHeader, GitHunk, GitPatch, GitPatchSource } from '../api/types'
 import { formatSize } from '../components/format'
@@ -81,6 +82,10 @@ export default function FileDiffCard({ file, source, sha, autoExpand = false, wr
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Normalised gutter widths across all loaded hunks so every hunk's code
+  // column starts at the same horizontal offset in the shared scroll container.
+  const gutterStyle = useMemo(() => normalizedGutterStyle(hunks), [hunks])
+
   const path = file.new_path ?? file.old_path ?? ''
 
   const fetchHunks = useCallback(async (offset: number) => {
@@ -132,9 +137,9 @@ export default function FileDiffCard({ file, source, sha, autoExpand = false, wr
       </button>
 
       {expanded && (
-        <div className="filediff-body">
+        <div className={`filediff-body${wrap ? '' : ' wrap-off'}`}>
           {error && <div className="filediff-error">Error: {error}</div>}
-          {!error && hunks.map((h, i) => <DiffHunk key={i} hunk={h} language={extToLanguage(path)} wrap={wrap} />)}
+          {!error && hunks.map((h, i) => <DiffHunk key={i} hunk={h} language={extToLanguage(path)} wrap={wrap} gutterStyle={gutterStyle} />)}
           {patch?.more_available && (
             <button
               className="filediff-pager"
@@ -151,6 +156,27 @@ export default function FileDiffCard({ file, source, sha, autoExpand = false, wr
       )}
     </div>
   )
+}
+
+// normalizedGutterStyle derives --gutter-old-w / --gutter-new-w from the
+// maximum old and new line numbers across ALL loaded hunks so every hunk's
+// code column starts at the same horizontal offset in the shared scroll
+// container. Uses the same sizing formula as DiffHunk's gutterWidthStyle.
+function normalizedGutterStyle(hunks: GitHunk[]): CSSProperties {
+  let maxOld = 0
+  let maxNew = 0
+  for (const h of hunks) {
+    const lastOld = h.old_start + h.old_lines - 1
+    const lastNew = h.new_start + h.new_lines - 1
+    if (lastOld > maxOld) maxOld = lastOld
+    if (lastNew > maxNew) maxNew = lastNew
+  }
+  const oldW = Math.max(3, String(maxOld || 1).length + 1)
+  const newW = Math.max(3, String(maxNew || 1).length + 1)
+  return {
+    ['--gutter-old-w' as string]: `${oldW}ch`,
+    ['--gutter-new-w' as string]: `${newW}ch`,
+  }
 }
 
 interface HeaderRowProps {
