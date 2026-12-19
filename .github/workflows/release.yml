@@ -39,6 +39,11 @@ jobs:
             echo "make_latest=$MAKE_LATEST"
           } >> "$GITHUB_OUTPUT"
 
+  test:
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+
   build-web:
     runs-on: ubuntu-latest
     steps:
@@ -220,7 +225,7 @@ jobs:
           [ "$fail" -eq 0 ] || exit 1
 
   release:
-    needs: [prepare, smoke-test]
+    needs: [prepare, smoke-test, test]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.prepare.outputs.version }}

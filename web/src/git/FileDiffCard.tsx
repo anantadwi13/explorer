@@ -44,6 +44,7 @@ export interface ViewLink {
   path: string
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- only affects hot reload in development
 export function viewLinkFor(file: GitFileHeader, source: GitPatchSource, sha?: string, pathOverride?: string, refOverride?: string): ViewLink | null {
   const path = pathOverride ?? file.new_path ?? file.old_path ?? ''
   if (!path) return null
@@ -108,6 +109,7 @@ export default function FileDiffCard({ file, source, sha, autoExpand = false, wr
 
   useEffect(() => {
     if (expanded && hunks.length === 0 && !file.is_binary && !error) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional state reset when the inputs change
       fetchHunks(0)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

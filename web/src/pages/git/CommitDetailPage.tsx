@@ -27,6 +27,7 @@ export default function CommitDetailPage() {
 
   useEffect(() => {
     let cancelled = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional state reset when the inputs change
     setLoading(true)
     setCommit(null)
     setFiles([])

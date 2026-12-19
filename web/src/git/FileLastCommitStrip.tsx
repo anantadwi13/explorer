@@ -56,6 +56,7 @@ export default function FileLastCommitStrip({ path, pinnedRef }: Props) {
   //     working-tree status (the path was a real file at that commit, or it
   //     wasn't — the strip just shows the commit's metadata either way).
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional state reset when the inputs change
     setCommit(null)
     setFetched(false)
     setEmpty(false)

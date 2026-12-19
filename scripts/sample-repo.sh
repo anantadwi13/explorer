@@ -12,7 +12,8 @@
 #   • one untracked file (untracked.txt)
 #
 # All timestamps and identities are fixed so the resulting object SHAs are
-# stable across machines — required by the Playwright e2e suite.
+# stable across machines. The Playwright e2e suite looks ids up by commit
+# subject (e2e/fixture.ts), so keep the subjects in step with it.
 
 set -euo pipefail
 

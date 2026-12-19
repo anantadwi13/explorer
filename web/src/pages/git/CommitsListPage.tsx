@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as api from '../../api/client'
 import type { GitCommitSummary } from '../../api/types'
@@ -23,14 +23,12 @@ export default function CommitsListPage() {
   const [cursor, setCursor] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Reset list when ref or path changes. The lastKey ref captures both
-  // dimensions in one comparator so the render-time reset stays a single
-  // ref read/write — matches the pre-existing pattern in this file before
-  // path was added.
-  const lastKey = useRef(`${ref ?? ''}::${path ?? ''}`)
+  // Reset the list during render when ref or path changes, so the previous
+  // list never paints under the new key.
   const currentKey = `${ref ?? ''}::${path ?? ''}`
-  if (lastKey.current !== currentKey) {
-    lastKey.current = currentKey
+  const [lastKey, setLastKey] = useState(currentKey)
+  if (lastKey !== currentKey) {
+    setLastKey(currentKey)
     setCommits([])
     setCursor(null)
     setError(null)
@@ -38,6 +36,7 @@ export default function CommitsListPage() {
 
   useEffect(() => {
     let cancelled = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional state reset when the inputs change
     setLoading(true)
     api.getGitCommits({ ref, path }).then((res) => {
       if (cancelled) return

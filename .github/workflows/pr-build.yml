@@ -55,6 +55,11 @@ jobs:
           path: internal/server/ui/dist/
           if-no-files-found: error
 
+  test:
+    uses: ./.github/workflows/test.yml
+    with:
+      ref: ${{ github.event.pull_request.head.sha }}
+
   build-binaries:
     needs: [prepare, build-web]
     runs-on: ubuntu-latest
@@ -217,3 +222,13 @@ jobs:
             fi
           done
           [ "$fail" -eq 0 ] || exit 1
+
+  # One stable check name for the branch ruleset to require.
+  pr-ok:
+    if: always()
+    needs: [prepare, build-web, test, build-binaries, smoke-test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: fail unless every job succeeded
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1

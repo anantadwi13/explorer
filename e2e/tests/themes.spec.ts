@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { RENAME_SHA } from '../fixture'
 
 test('dark theme applies diff add/del backgrounds', async ({ page }) => {
   // Set the theme before navigating so the inline init script picks it up
@@ -6,7 +7,7 @@ test('dark theme applies diff add/del backgrounds', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('explorer.theme', 'dark')
   })
-  await page.goto('/git/commits/9626e7a127f9549c58c7b3dbf20e00b3cc65f868')
+  await page.goto(`/git/commits/${RENAME_SHA}`)
 
   // The hunk auto-expands for the rename, so we can inspect a diff line.
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')

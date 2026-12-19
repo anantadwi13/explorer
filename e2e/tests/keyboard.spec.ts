@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test'
-
-const RENAME_SHA = '9626e7a127f9549c58c7b3dbf20e00b3cc65f868'
+import { RENAME_SHA } from '../fixture'
 
 test('Escape on commit detail navigates to commits list', async ({ page }) => {
   await page.goto(`/git/commits/${RENAME_SHA}`)
