@@ -5,6 +5,7 @@ import type { GitCommitSummary } from '../api/types'
 import { useGitInfo } from './GitInfoContext'
 import { useGitStatus, type PathStatus } from './GitStatusContext'
 import { formatRelative } from '../components/format'
+import Timestamp from '../components/Timestamp'
 import './FileLastCommitStrip.css'
 
 interface Props {
@@ -164,7 +165,9 @@ function CommitSummary({ commit }: { commit: GitCommitSummary }) {
       <span className="file-last-commit-sep" aria-hidden="true">·</span>
       <span className="file-last-commit-author">{commit.author_name}</span>
       <span className="file-last-commit-sep" aria-hidden="true">·</span>
-      <span className="file-last-commit-time" title={commit.author_time}>{formatRelative(commit.author_time)}</span>
+      <span className="file-last-commit-time">
+        <Timestamp iso={commit.author_time}>{formatRelative(commit.author_time)}</Timestamp>
+      </span>
     </span>
   )
 }

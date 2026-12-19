@@ -6,6 +6,7 @@ import { isUncommittedChunk } from '../api/types'
 import { lowlight } from '../components/syntax/grammars'
 import { extToLanguage } from '../components/syntax/grammars'
 import { formatRelative } from '../components/format'
+import Timestamp from '../components/Timestamp'
 import type { Element, Root, Text } from 'hast'
 import './BlameView.css'
 
@@ -373,7 +374,9 @@ function CommittedMeta({ chunk }: { chunk: RenderChunk }) {
       <span className="blame-meta-sep blame-meta-break" aria-hidden="true">·</span>
       <span className="blame-meta-author">{c.author_name}</span>
       <span className="blame-meta-sep" aria-hidden="true">·</span>
-      <span className="blame-meta-time" title={c.author_time}>{formatRelative(c.author_time)}</span>
+      <span className="blame-meta-time">
+        <Timestamp iso={c.author_time}>{formatRelative(c.author_time)}</Timestamp>
+      </span>
     </div>
   )
 }

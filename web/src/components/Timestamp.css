@@ -1,0 +1,23 @@
+/* A taller hit area for taps; the negative margin keeps the layout unchanged. */
+.timestamp-tappable {
+  display: inline-block;
+  padding-block: 6px;
+  margin-block: -6px;
+}
+
+.timestamp-tooltip {
+  position: fixed;
+  z-index: 100;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  color: var(--fg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .15);
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}

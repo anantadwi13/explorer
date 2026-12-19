@@ -7,6 +7,7 @@ import { useLayout } from './LayoutContext'
 import { iconForFile, isImage } from './iconForFile'
 import EmptyState from './EmptyState'
 import { formatSize, formatDate } from './format'
+import Timestamp from './Timestamp'
 import './FolderListing.css'
 
 type SortKey = 'name' | 'modified' | 'size'
@@ -166,7 +167,13 @@ function ListRow({ entry, parentPath }: RowProps) {
     <Link to={href} className="row">
       <span className="row-icon">{iconForFile(entry)}</span>
       <span className="row-name">{entry.name}</span>
-      <span className="row-mod">{entry.type === 'dir' ? '—' : formatDate(entry.mtime)}</span>
+      <span className="row-mod">
+        {entry.type === 'dir' ? (
+          '—'
+        ) : (
+          <Timestamp iso={entry.mtime} hoverOnly>{formatDate(entry.mtime)}</Timestamp>
+        )}
+      </span>
       <span className="row-size">
         {entry.type === 'dir' ? '—' : formatSize(entry.size)}
       </span>

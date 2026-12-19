@@ -5,6 +5,7 @@ import type { GitCommit, GitFileHeader } from '../../api/types'
 import { useGitInfo } from '../../git/GitInfoContext'
 import FileDiffCard from '../../git/FileDiffCard'
 import { formatRelative } from '../../components/format'
+import Timestamp from '../../components/Timestamp'
 import { WrapIcon } from '../../components/icons'
 import { useWrap } from '../../hooks/useWrap'
 import './CommitDetailPage.css'
@@ -90,7 +91,9 @@ export default function CommitDetailPage() {
         <div className="commit-detail-meta">
           <span>{commit.author_name}</span>
           <span className="commit-detail-sha">{commit.short_sha}</span>
-          <span title={commit.author_time}>{formatRelative(commit.author_time)}</span>
+          <span>
+            <Timestamp iso={commit.author_time}>{formatRelative(commit.author_time)}</Timestamp>
+          </span>
           {commit.committer_email !== commit.author_email && (
             <span className="commit-detail-committer">
               committed by {commit.committer_name}

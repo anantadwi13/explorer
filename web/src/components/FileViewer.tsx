@@ -13,6 +13,7 @@ import BlameView from '../git/BlameView'
 import FileViewerTabs, { type FileViewerTab } from './FileViewerTabs'
 import { extToLanguage } from './syntax/grammars'
 import { formatSize, formatDate } from './format'
+import Timestamp from './Timestamp'
 import { BackIcon, LinkIcon, DownloadIcon, WrapIcon } from './icons'
 import './FileViewer.css'
 
@@ -312,7 +313,6 @@ function FileHead({
   const sub: string[] = []
   if (mime) sub.push(mime)
   if (size != null) sub.push(formatSize(size))
-  if (mtime) sub.push(`modified ${formatDate(mtime)}`)
   return (
     <div className="file-head">
       <div className="file-head-left">
@@ -329,8 +329,16 @@ function FileHead({
             <span className="file-head-icon">{icon}</span>
             <span>{filename}</span>
           </div>
-          {sub.length > 0 && (
-            <div className="file-head-sub">{sub.join(' · ')}</div>
+          {(sub.length > 0 || mtime) && (
+            <div className="file-head-sub">
+              {sub.join(' · ')}
+              {mtime && (
+                <>
+                  {sub.length > 0 && ' · '}
+                  modified <Timestamp iso={mtime}>{formatDate(mtime)}</Timestamp>
+                </>
+              )}
+            </div>
           )}
         </div>
       </div>

@@ -15,6 +15,22 @@ export function formatDate(iso: string | undefined | null): string {
   })
 }
 
+// formatRFC3339Local renders a timestamp as RFC 3339 with second precision in the
+// browser's timezone. Returns null when there is nothing parseable to show.
+export function formatRFC3339Local(iso: string | undefined | null): string | null {
+  if (!iso) return null
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return null
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const offset = -d.getTimezoneOffset()
+  const abs = Math.abs(offset)
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+    `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` +
+    `${offset < 0 ? '-' : '+'}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
+  )
+}
+
 // formatRelative returns a coarse "n minutes/hours/days ago" style string for
 // commit author times. Used by the git-reader commit list and detail views.
 // Times in the future (clock skew) collapse to "just now".
