@@ -56,3 +56,9 @@ The auto-expansion SHALL NOT alter the GitHub-style chevron-vs-name affordances:
 - AND the user clicks the chevron next to an expanded ancestor folder
 - **THEN** the folder collapses inline without changing the URL
 - AND the active leaf remains highlighted
+
+#### Scenario: Toggling folders keeps the scroll position
+
+- **WHEN** the active entry has already been scrolled into view
+- AND the user scrolls the sidebar away from it and expands or collapses a folder
+- **THEN** the tree does not scroll back to the active entry

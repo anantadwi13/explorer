@@ -125,15 +125,17 @@ export default function TreeSidebar({ activePath }: { activePath: string }) {
     [activePath, isActive, isExpanded, childrenOf, toggle],
   )
 
-   // Scroll the active row into view when (or as it) mounts. A stable callback
-   // ref fires on mount/unmount, so when an auto-revealed ancestor finishes
-   // loading and the active leaf appears, this scrolls it in. jsdom lacks
-   // scrollIntoView, so guard it.
-   const activeRef = useRef<HTMLElement | null>(null)
-   const setActiveRef = useCallback((node: HTMLElement | null) => {
-      activeRef.current = node
-      if (node && node.scrollIntoView) node.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-       }, [])
+  // Scroll the active row into view once per active path. The callback ref can
+  // run again on any re-render (react-router's <Link> wraps it in a new function
+  // each time), so remember which path has been scrolled to; otherwise toggling
+  // a folder would jump back to the active row. jsdom lacks scrollIntoView, so
+  // guard it.
+  const scrolledPath = useRef<string | null>(null)
+  const setActiveRef = useCallback((node: HTMLElement | null) => {
+    if (!node?.scrollIntoView || scrolledPath.current === activePath) return
+    scrolledPath.current = activePath
+    node.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [activePath])
 
   const rootEntries = children.get('')
   const loadingRoot = rootEntries === null

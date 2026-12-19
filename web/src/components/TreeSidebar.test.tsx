@@ -111,6 +111,28 @@ describe('TreeSidebar active-path reveal', () => {
    expect(expanded).toContain('/view/notes/')
      })
 
+  it('scrolls once per active path, not again when folders are toggled', async () => {
+    const scroll = vi.mocked(Element.prototype.scrollIntoView)
+    const { container, navigate } = renderTree('notes/2026/report.md')
+    await waitFor(() => expect(activeRow(container)).not.toBeNull())
+    expect(scroll).toHaveBeenCalledTimes(1)
+
+    // Expand then collapse a folder off the active path.
+    await act(async () => {
+      fireEvent.click(findCaret(container, 'x')!)
+    })
+    await act(async () => {
+      fireEvent.click(findCaret(container, 'x')!)
+    })
+    expect(scroll).toHaveBeenCalledTimes(1)
+
+    // A new active path still scrolls.
+    await act(async () => {
+      navigate('notes/2026/a.md')
+    })
+    expect(scroll).toHaveBeenCalledTimes(2)
+  })
+
   it('navigating between deep files keeps a manually opened sibling expanded', async () => {
     const { container, navigate } = renderTree('notes/2026/report.md')
      await waitFor(() => expect(activeRow(container)).not.toBeNull())
