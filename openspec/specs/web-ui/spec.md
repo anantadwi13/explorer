@@ -807,7 +807,7 @@ The top/bottom breathing room of the code block SHALL be provided by padding on 
 
 When the active wrap preference is `off` (read from `localStorage["explorer.wrap"]` via the existing `useWrap` hook), the code area SHALL scroll horizontally inside the file-viewer code block, and the line-number gutter SHALL remain pinned to the left edge of the visible viewport (sticky-left) while the code text scrolls beneath it. The pinned gutter SHALL have an opaque background using `var(--line-soft)` so scrolled code text is not visible through it. The right border SHALL remain visible at the sticky left edge while the code cell scrolls.
 
-The line-number gutter SHALL be excluded from clipboard copies — a user selecting code (including with `Ctrl/Cmd+A`) SHALL receive only the source text, with no line numbers, when they copy and paste. The gutter SHALL also be marked `aria-hidden="true"` because the line content already conveys position to assistive technology.
+The line-number gutter SHALL be excluded from clipboard copies — a user selecting code (including with `Ctrl/Cmd+A`) SHALL receive only the source text, with no line numbers, when they copy and paste. Each number SHALL be a link for line selection (see "Line selection and permalinks"), labelled `Line <n>` and left out of the keyboard tab order.
 
 Syntax highlighting for the line-numbered file viewer SHALL be performed per logical line using the existing shared `lowlight` instance (`web/src/components/syntax/grammars.ts`). This is a known approximation: multi-line tokens such as block comments and template literals may re-tokenise on each continuation line. The same approximation is already used by the diff-hunk renderer (see `git-reader` capability) and is accepted as the rendering baseline.
 
@@ -919,4 +919,42 @@ Where no timestamp exists, the SPA SHALL show its existing placeholder with no t
 
 - **WHEN** a folder listing row is a directory
 - **THEN** its modified column shows `—` and no tooltip
+
+### Requirement: Line selection and permalinks
+
+Line numbers in the Code and Blame views SHALL be links. Activating one SHALL set the URL hash to `#L<n>`; shift-activating another SHALL set `#L<a>-L<b>` with `a < b`. The path and query SHALL be kept and no history entry added. Modified clicks (Ctrl, Cmd, middle button) SHALL keep their browser behaviour.
+
+Selected lines SHALL be highlighted. A range SHALL be accepted in either order, and lines past the end of the file SHALL be ignored. Opening a URL with a line hash SHALL scroll the first selected line into view when it is off screen; selecting by click SHALL NOT scroll. A line hash without `view=` SHALL open the Code tab. Switching between Code and Blame SHALL keep the selection.
+
+When the served root is a git repository, a line is selected, and the file exists at the target commit, the file header SHALL offer "Copy permalink". The copied URL SHALL pin `ref` to a full commit SHA: the commit the current `ref` resolves to, or HEAD without one. It SHALL keep the view and line hash. Without `ref`, when the file has staged or unstaged changes, the confirmation SHALL warn that the lines may differ.
+
+#### Scenario: Select a line and a range
+
+- **WHEN** the user clicks line 10 and then shift-clicks line 4
+- **THEN** the URL ends in `#L4-L10` and lines 4 to 10 are highlighted
+
+#### Scenario: Open a line link
+
+- **WHEN** the user opens `/view/main.go#L120`
+- **THEN** line 120 is scrolled into view and highlighted
+
+#### Scenario: Line link to a markdown file
+
+- **WHEN** the user opens `/view/README.md#L3`
+- **THEN** the Code tab is shown with line 3 highlighted
+
+#### Scenario: Copy a permalink
+
+- **WHEN** lines are selected on a clean tracked file and the user activates "Copy permalink"
+- **THEN** the clipboard holds the file URL with `ref=<full HEAD sha>` and the line hash
+
+#### Scenario: Local changes
+
+- **WHEN** the file has unstaged changes and the user copies a permalink
+- **THEN** the confirmation says the lines may differ
+
+#### Scenario: Untracked file
+
+- **WHEN** a line of an untracked file is selected
+- **THEN** no "Copy permalink" action is offered
 
