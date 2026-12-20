@@ -389,3 +389,15 @@
     box-shadow: -4px 0 0 var(--line-soft);
   }
 }
+
+.blame-gutter:hover {
+  color: var(--fg);
+  text-decoration: none;
+}
+
+/* Selected lines. Opaque, and specific enough to win over the uncommitted
+   chunk tint. */
+.blame-view .blame-line .blame-gutter.is-selected,
+.blame-view .blame-line .blame-line-text.is-selected {
+  background: color-mix(in oklab, var(--accent) 18%, var(--bg-panel));
+}

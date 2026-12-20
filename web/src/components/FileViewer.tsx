@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import * as api from '../api/client'
 import { INLINE_CAP, rawUrl } from '../api/client'
 import type { MetaResponse, ApiError, TreeEntry } from '../api/types'
@@ -10,11 +10,15 @@ import MarkdownRenderer from './MarkdownRenderer'
 import CodeBlock from './CodeBlock'
 import FileLastCommitStrip from '../git/FileLastCommitStrip'
 import BlameView from '../git/BlameView'
+import { useGitInfo } from '../git/GitInfoContext'
+import { resolvePermalink, type Permalink } from '../git/resolvePermalink'
+import { useLineSelection } from '../hooks/useLineSelection'
 import FileViewerTabs, { type FileViewerTab } from './FileViewerTabs'
 import { extToLanguage } from './syntax/grammars'
 import { formatSize, formatDate } from './format'
+import { parseLineHash } from './lines'
 import Timestamp from './Timestamp'
-import { BackIcon, LinkIcon, DownloadIcon, WrapIcon } from './icons'
+import { BackIcon, LinkIcon, DownloadIcon, WrapIcon, PinIcon } from './icons'
 import './FileViewer.css'
 
 interface Props {
@@ -89,7 +93,9 @@ export default function FileViewer({ path, pinnedRef }: Props) {
   const navigate = useNavigate()
   const { showToast } = useLayout()
   const [wrap, setWrap] = useWrap()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const { info } = useGitInfo()
   // The tab set is derived from the file's kind. First entry is the default.
   // Image and non-previewable files return an empty array (no tablist).
   const tabs = tabsForKind(meta?.kind)
@@ -97,10 +103,12 @@ export default function FileViewer({ path, pinnedRef }: Props) {
   // fall back to the kind's natural default. The URL is left as the user
   // typed it — generation-strict, parse-tolerant.
   const requestedView = searchParams.get('view')
+  // A line link without `?view=` means the source, not the markdown preview.
+  const defaultTab = parseLineHash(location.hash) && tabs.includes('code') ? 'code' : tabs[0]
   const activeTab: FileViewerTab | undefined =
     tabs.length === 0
       ? undefined
-      : tabs.find((t) => t === requestedView) ?? tabs[0]
+      : tabs.find((t) => t === requestedView) ?? defaultTab
   const onTabChange = (next: FileViewerTab) => {
     const updated = new URLSearchParams(searchParams)
     // Always emit an explicit `?view=` on outbound writes. Even when activating
@@ -108,7 +116,8 @@ export default function FileViewer({ path, pinnedRef }: Props) {
     // generates are unambiguous.
     updated.set('view', next)
     // `replace: true` so tab swaps don't pile up history entries.
-    setSearchParams(updated, { replace: true })
+    // setSearchParams would drop the hash, and with it the line selection.
+    navigate({ search: updated.toString(), hash: location.hash }, { replace: true })
   }
 
   // Loading: waiting on meta, or — for text/markdown — also on the /raw/ content fetch.
@@ -168,6 +177,26 @@ export default function FileViewer({ path, pinnedRef }: Props) {
     }
   }, [path, pinnedRef])
 
+  const { selection, selectLine, rootRef } = useLineSelection(content !== null && activeTab === 'code')
+
+  // Resolved as soon as lines are selected: the clipboard can only be written
+  // during the click, so the click cannot wait for requests.
+  const wantsPermalink =
+    !!info?.is_repo && !!selection && (activeTab === 'code' || activeTab === 'blame')
+  const permalinkKey = `${path}\n${pinnedRef ?? ''}`
+  const [resolved, setResolved] = useState<{ key: string; link: Permalink | null } | null>(null)
+  useEffect(() => {
+    if (!wantsPermalink) return
+    let cancelled = false
+    resolvePermalink(path, pinnedRef).then((link) => {
+      if (!cancelled) setResolved({ key: permalinkKey, link })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [wantsPermalink, path, pinnedRef, permalinkKey])
+  const permalink = wantsPermalink && resolved?.key === permalinkKey ? resolved.link : null
+
   const filename = path.split('/').pop() ?? path
 
   const goBack = () => {
@@ -183,6 +212,19 @@ export default function FileViewer({ path, pinnedRef }: Props) {
       showToast('Link copied')
     } else {
       showToast('Failed to copy link')
+    }
+  }
+
+  const onCopyPermalink = async ({ sha, dirty }: Permalink) => {
+    const url = new URL(window.location.href)
+    url.searchParams.set('view', activeTab!)
+    url.searchParams.set('ref', sha)
+    if (!(await copyText(url.toString()))) {
+      showToast('Failed to copy permalink')
+    } else if (dirty) {
+      showToast('Permalink copied. This file has local changes, so the lines may differ.', 5000)
+    } else {
+      showToast('Permalink copied')
     }
   }
 
@@ -240,6 +282,7 @@ export default function FileViewer({ path, pinnedRef }: Props) {
         icon={iconForFile(iconEntry)}
         onBack={goBack}
         onCopyLink={onCopyLink}
+        onCopyPermalink={permalink ? () => onCopyPermalink(permalink) : undefined}
         showDownload
         wrapToggle={
           showWrapToggle
@@ -256,18 +299,18 @@ export default function FileViewer({ path, pinnedRef }: Props) {
           text files have always had (background, border, rounded corners).
           Markdown Preview brings its own `.md-body` chrome and intentionally
           stays bare here. */}
-      <div className={`vw ${rendererClass(meta.kind, activeTab)}`}>
+      <div ref={rootRef} className={`vw ${rendererClass(meta.kind, activeTab)}`}>
         {meta.kind === 'markdown' && activeTab === 'preview' && (
           <MarkdownRenderer content={content!} currentPath={path} pinnedRef={pinnedRef} />
         )}
         {meta.kind === 'markdown' && activeTab === 'code' && (
-          <CodeBlock code={content!} language={extToLanguage(path)} wrap={wrap} />
+          <CodeBlock code={content!} language={extToLanguage(path)} wrap={wrap} selection={selection} onSelectLine={selectLine} />
         )}
         {meta.kind === 'markdown' && activeTab === 'blame' && (
           <BlameView path={path} wrap={wrap} pinnedRef={pinnedRef} />
         )}
         {meta.kind === 'text' && activeTab === 'code' && (
-          <CodeBlock code={content!} language={extToLanguage(path)} wrap={wrap} />
+          <CodeBlock code={content!} language={extToLanguage(path)} wrap={wrap} selection={selection} onSelectLine={selectLine} />
         )}
         {meta.kind === 'text' && activeTab === 'blame' && (
           <BlameView path={path} wrap={wrap} pinnedRef={pinnedRef} />
@@ -293,6 +336,7 @@ interface HeadProps {
   icon: React.ReactNode
   onBack: () => void
   onCopyLink: () => void
+  onCopyPermalink?: () => void
   showDownload: boolean
   wrapToggle?: { wrap: boolean; onToggle: () => void }
 }
@@ -307,6 +351,7 @@ function FileHead({
   icon,
   onBack,
   onCopyLink,
+  onCopyPermalink,
   showDownload,
   wrapToggle,
 }: HeadProps) {
@@ -362,6 +407,16 @@ function FileHead({
         >
           <LinkIcon />
         </button>
+        {onCopyPermalink && (
+          <button
+            className="btn btn-sm"
+            onClick={onCopyPermalink}
+            aria-label="Copy permalink"
+            title="Copy permalink"
+          >
+            <PinIcon /> <span className="btn-label">Copy permalink</span>
+          </button>
+        )}
         {showDownload && (
           <a
             className="btn btn-sm"

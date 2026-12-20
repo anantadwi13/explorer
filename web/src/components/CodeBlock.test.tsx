@@ -80,14 +80,16 @@ describe('CodeBlock', () => {
       expect(nums).toEqual(['1', '2'])
     })
 
-    it('gutter cells carry aria-hidden and the .line-no class', () => {
+    it('gutter cells are labelled links with the .line-no class, outside the tab order', () => {
       const { container } = render(
         <CodeBlock code={'a\nb\nc'} language={null} />
       )
       const cells = container.querySelectorAll('.line-no')
       expect(cells.length).toBe(3)
       for (const cell of cells) {
-        expect(cell.getAttribute('aria-hidden')).toBe('true')
+        expect(cell.getAttribute('href')).toBe(`#L${cell.textContent}`)
+        expect(cell.getAttribute('aria-label')).toBe(`Line ${cell.textContent}`)
+        expect(cell.getAttribute('tabindex')).toBe('-1')
         expect(cell.classList.contains('line-no')).toBe(true)
       }
     })

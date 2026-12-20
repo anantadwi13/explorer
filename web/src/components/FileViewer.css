@@ -81,7 +81,7 @@
 }
 .code-block {
   margin: 0;
-  padding: 0 28px 0 0;
+  padding: 0;
   font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.6;
@@ -139,7 +139,18 @@
 }
 .line-text {
   min-width: 0;
-  padding-left: 0.75ch;
+  /* The right padding lives here so a selected line reaches the panel edge. */
+  padding: 0 28px 0 0.75ch;
+}
+.line-no:hover {
+  color: var(--fg);
+  text-decoration: none;
+}
+/* Mixed with an opaque colour so the sticky gutter still hides what scrolls
+   beneath it. */
+.line-no.is-selected,
+.line-text.is-selected {
+  background: color-mix(in oklab, var(--accent) 18%, var(--bg-panel));
 }
 .code-block.wrap-off .line-no {
   position: sticky;
