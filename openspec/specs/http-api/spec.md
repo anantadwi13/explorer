@@ -197,6 +197,21 @@ When `ref` is absent, the endpoint serves the working-tree file and SHALL apply 
 
 The endpoint SHALL accept an OPTIONAL `ref` query parameter following the same syntax and resolution rules as `/api/meta?ref=` (branch name, tag name, full SHA, unambiguous SHA prefix, or any of the above with a `^` suffix for the first parent). When `ref` is present, the endpoint SHALL stream the bytes of the blob at `<path>` in the named commit's tree with `Content-Type` set from MIME detection. The endpoint SHALL bypass the filesystem path-resolver in this mode; containment is guaranteed structurally by git-tree lookup (see the `path-resolver` capability's two-mode containment requirement). The same `not_found` / `unknown_ref` error envelope as `/api/meta` applies.
 
+The endpoint SHALL support byte-range requests in both modes: it advertises `Accept-Ranges: bytes`, answers a satisfiable `Range` with HTTP 206, and sends an `ETag` so that `If-Range` with a stale value yields the whole file (HTTP 200). It SHALL send `Cache-Control: no-cache` so that clients revalidate before reusing a copy.
+
+Two limitations are accepted. A working-tree file that is overwritten in place while a response is being streamed can yield a mix of old and new bytes, because validators are only checked when a request starts. A client whose connection goes silent without closing may stall until it gives up on that connection, which the server cannot force.
+
+#### Scenario: Resuming a paused download
+
+- **WHEN** a client requests `GET /raw/<path>` with `Range: bytes=<offset>-` and `If-Range` set to the earlier `ETag`
+- **AND** the file is unchanged
+- **THEN** the response is HTTP 206 with a `Content-Range` header and only the bytes from `<offset>`
+
+#### Scenario: File changed while the download was paused
+
+- **WHEN** the same request is made after the file changed
+- **THEN** the response is HTTP 200 with the whole new file
+
 #### Scenario: Image bytes for inline display
 
 - **WHEN** an `<img src="/raw/images/logo.png">` element is rendered by the SPA

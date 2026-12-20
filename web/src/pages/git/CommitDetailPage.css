@@ -102,3 +102,7 @@
 .commit-detail-pager:disabled {
   opacity: 0.6;
 }
+
+@media (max-width: 767px) {
+  .commit-detail-page { padding-inline: 0; }
+}
