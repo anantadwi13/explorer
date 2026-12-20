@@ -90,3 +90,37 @@ test('blame metadata and gutter stay pinned at the far end', async ({ page }) =>
     expect(gutter).toBeLessThan(245)
   }
 })
+
+test('the leftmost pinned cells cover the gap to the panel edge', async ({ page }) => {
+  const covered = (selector: string) =>
+    expect(page.locator(selector).first()).toHaveCSS('box-shadow', /-[34]px 0px/)
+
+  await page.goto(`${BASE}/view/long.txt`)
+  await covered('.code-block.wrap-off .line-no')
+  await page.goto(`${BASE}/view/long.txt?view=blame`)
+  await covered('.blame-view.wrap-off .blame-chunk-meta')
+  await covered('.blame-view.wrap-off .blame-gutter')
+})
+
+// A fractional row height leaves hairlines in the gutter at scaled displays.
+test('code and blame rows are a whole number of pixels tall', async ({ page }) => {
+  await page.goto(`${BASE}/view/long.txt`)
+  await expect(page.locator('.code-block')).toHaveCSS('line-height', '20px')
+  await page.goto(`${BASE}/view/long.txt?view=blame`)
+  await expect(page.locator('.blame-chunk-body').first()).toHaveCSS('line-height', '20px')
+})
+
+// Headless browsers do not draw the overscroll stretch, so check the setting.
+test('code, blame and diff areas do not rubber-band sideways', async ({ page }) => {
+  const off = (selector: string) =>
+    expect(page.locator(selector).first()).toHaveCSS('overscroll-behavior-x', 'none')
+
+  await page.goto(`${BASE}/view/long.txt`)
+  await off('.code-block.wrap-off')
+  await page.goto(`${BASE}/view/long.txt?view=blame`)
+  await off('.blame-view.wrap-off')
+  await page.goto(`${BASE}/git/commits/${sha}`)
+  const toggle = page.locator('.filediff-toggle')
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+  await off('.filediff-body.wrap-off')
+})
