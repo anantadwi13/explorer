@@ -32,6 +32,7 @@ const layoutValue = {
   isFileRoute: true,
   showToast: () => {},
   closeSidebar: () => {},
+  isDesktop: false,
 }
 
 function renderTree(initialActivePath: string) {

@@ -15,6 +15,12 @@
   flex-wrap: wrap;
 }
 
+.toolbar .sidebar-toggle {
+  width: 44px;
+  height: 44px;
+  margin: -6px auto -6px -10px; /* keeps the row height; pushes the rest right */
+}
+
 .toolbar-path {
   display: flex;
   align-items: center;
@@ -50,4 +56,14 @@
      display:contents promotion of `.toolbar-controls`) is search first,
      then `.toolbar-path`, so default flex order is all we need. */
   .toolbar .search { width: 100%; }
+}
+
+/* Let the search box give up a little width rather than wrap the controls row
+   when the sidebar and its toggle leave it narrow. */
+@media (min-width: 800px) {
+  .toolbar .search {
+    flex: 1 1 160px;
+    max-width: 220px;
+    min-width: 120px;
+  }
 }

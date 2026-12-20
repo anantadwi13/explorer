@@ -97,6 +97,7 @@ function renderViewer(
     isFileRoute: true,
     showToast: opts.showToast ?? (() => {}),
     closeSidebar: () => {},
+    isDesktop: false,
   }
   // A tiny probe that reflects the current URL into a data attribute so tests
   // can assert what the SPA wrote to the address bar after tab activations.
@@ -565,6 +566,7 @@ function renderPinnedViewer(path: string, pinnedRef: string, viewParam?: string)
     isFileRoute: true,
     showToast: () => {},
     closeSidebar: () => {},
+    isDesktop: false,
   }
   const qs = new URLSearchParams()
   if (viewParam) qs.set('view', viewParam)

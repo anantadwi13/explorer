@@ -163,8 +163,14 @@
 }
 .btn.primary:hover { filter: brightness(0.95); }
 
+/* ── desktop sidebar toggle ─────────────────────────────────────────── */
+/* The `hidden` attribute alone loses to `.sidebar { display: flex }`. */
+.sidebar[hidden] { display: none; }
+.app.sidebar-hidden { grid-template-columns: 1fr; }
+
 /* ── responsive ─────────────────────────────────────────────────────── */
-@media (max-width: 800px) {
+/* 799.98px matches the JS `(min-width: 800px)` breakpoint exactly. */
+@media (max-width: 799.98px) {
   .app {
     grid-template-columns: 1fr;
     grid-template-rows: 52px 1fr;

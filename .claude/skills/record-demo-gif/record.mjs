@@ -328,6 +328,13 @@ ws.on('open', async () => {
       await evalJs(`window.scrollTo({top: 0, behavior: 'auto'})`);
       await sleep(400);
 
+      // Scene 3b: hide the sidebar to give the document the full width, then
+      // bring it back for the tree scenes that follow.
+      await moveAndClickSelector('button[aria-label="Hide sidebar"]', 600);
+      await sleep(1500);
+      await moveAndClickSelector('button[aria-label="Show sidebar"]', 500);
+      await sleep(900);
+
       // Scene 4: tree navigation → preview the binary logo image
       await moveAndClickSelector('a.tree-row[href$="/view/logo.png"]', 700);
       await sleep(1400);

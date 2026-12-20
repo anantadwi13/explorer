@@ -2,6 +2,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { LayoutContext } from './LayoutContext'
 import { useDensity } from '../hooks/useDensity'
+import { useSidebarHidden } from '../hooks/useSidebarHidden'
 import { LayoutSidebar } from './LayoutSidebar'
 import Toolbar from './Toolbar'
 import Toast from './Toast'
@@ -21,6 +22,8 @@ export default function Layout() {
     typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches,
   )
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarHiddenChoice] = useSidebarHidden()
+  const sidebarHidden = isDesktop && sidebarHiddenChoice
   const [search, setSearch] = useState('')
   const [isFileRoute, setIsFileRoute] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
@@ -178,8 +181,9 @@ export default function Layout() {
       isFileRoute,
       showToast,
       closeSidebar,
+      isDesktop,
     }),
-    [search, isFileRoute, showToast, closeSidebar],
+    [search, isFileRoute, showToast, closeSidebar, isDesktop],
   )
 
   // Outlet child (ViewPage) reports whether the current route is a file
@@ -190,7 +194,7 @@ export default function Layout() {
 
   return (
     <LayoutContext.Provider value={ctxValue}>
-      <div className="app">
+      <div className={`app${sidebarHidden ? ' sidebar-hidden' : ''}`}>
         {!isDesktop && (
           <header className="topbar">
             <button
@@ -208,6 +212,7 @@ export default function Layout() {
           <LayoutSidebar
            isOpen={sidebarOpen || isDesktop}
            isMobileDrawer={!isDesktop}
+           isHidden={sidebarHidden}
            onClose={closeSidebar}
            activePath={currentPath(location.pathname)}
           />
