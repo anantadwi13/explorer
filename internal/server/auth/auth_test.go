@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"regexp"
 	"sync"
 	"testing"
 	"time"
@@ -83,5 +84,46 @@ func TestFailuresAreSerialised(t *testing.T) {
 	wg.Wait()
 	if maxActive != 1 {
 		t.Errorf("failed logins overlapped: max concurrent delays = %d", maxActive)
+	}
+}
+
+func TestGeneratePasswordFormat(t *testing.T) {
+	re := regexp.MustCompile(`^[2-9a-kmnp-z]{4}-[2-9a-kmnp-z]{4}-[2-9a-kmnp-z]{4}$`)
+	seen := map[string]bool{}
+	for i := 0; i < 500; i++ {
+		p := GeneratePassword()
+		if !re.MatchString(p) {
+			t.Fatalf("bad format: %q", p)
+		}
+		if seen[p] {
+			t.Fatalf("duplicate password %q", p)
+		}
+		seen[p] = true
+	}
+}
+
+func TestGeneratePasswordUsesWholeAlphabet(t *testing.T) {
+	used := map[rune]bool{}
+	for i := 0; i < 2000; i++ {
+		for _, c := range GeneratePassword() {
+			used[c] = true
+		}
+	}
+	delete(used, '-')
+	if len(used) != 32 {
+		t.Errorf("saw %d distinct symbols, want 32", len(used))
+	}
+	for _, bad := range "01lo" {
+		if used[bad] {
+			t.Errorf("ambiguous symbol %q generated", bad)
+		}
+	}
+}
+
+func TestGeneratedPasswordLogsIn(t *testing.T) {
+	p := GeneratePassword()
+	a := New(p, WithFailDelay(0))
+	if _, ok := a.Login(p); !ok {
+		t.Error("generated password must log in")
 	}
 }

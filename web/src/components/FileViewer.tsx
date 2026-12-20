@@ -19,7 +19,10 @@ import { extToLanguage } from './syntax/grammars'
 import { formatSize, formatDate } from './format'
 import { parseLineHash } from './lines'
 import Timestamp from './Timestamp'
-import { BackIcon, LinkIcon, DownloadIcon, WrapIcon, PinIcon } from './icons'
+import { BackIcon, LinkIcon, DownloadIcon, WrapIcon, PinIcon, PencilIcon, SaveIcon, CloseIcon } from './icons'
+import { useCapabilities } from '../capabilities/CapabilitiesContext'
+import EditSession, { type EditActions, type SavedInfo } from './editor/EditSession'
+import { decodeForEdit, type EditableText } from './editor/editText'
 import { errorMessage } from './errorMessage'
 import './FileViewer.css'
 
@@ -88,8 +91,18 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+// A file open in the editor: its text as fetched just now, and the ETag that
+// the save will have to match.
+interface EditingFile {
+  initial: EditableText
+  etag: string
+}
+
 export default function FileViewer({ path, pinnedRef }: Props) {
   const [meta, setMeta] = useState<MetaResponse | null>(null)
+  const [editing, setEditing] = useState<EditingFile | null>(null)
+  const [opening, setOpening] = useState(false)
+  const { write } = useCapabilities()
   const [content, setContent] = useState<string | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const navigate = useNavigate()
@@ -133,6 +146,7 @@ export default function FileViewer({ path, pinnedRef }: Props) {
     setMeta(null)
     setContent(null)
     setError(null)
+    setEditing(null)
     api.meta(path, pinnedRef).then((res) => {
       if (cancelled) return
       if (!res.ok) {
@@ -200,6 +214,38 @@ export default function FileViewer({ path, pinnedRef }: Props) {
   const permalink = wantsPermalink && resolved?.key === permalinkKey ? resolved.link : null
 
   const filename = path.split('/').pop() ?? path
+
+  // Edit fetches the file again, so the editor never starts from a copy that
+  // is older than the ETag the save will be checked against.
+  const onEdit = async () => {
+    if (opening) return
+    setOpening(true)
+    try {
+      const r = await rawFetch(rawUrl(path))
+      if (!r.ok) {
+        showToast(`Could not open the editor (${r.status})`)
+        return
+      }
+      const etag = r.headers.get('ETag') ?? ''
+      let initial: EditableText
+      try {
+        initial = decodeForEdit(await r.arrayBuffer())
+      } catch {
+        showToast('This file is not valid UTF-8 and cannot be edited')
+        return
+      }
+      setEditing({ initial, etag })
+    } catch (e) {
+      showToast(`Could not open the editor: ${String(e)}`)
+    } finally {
+      setOpening(false)
+    }
+  }
+
+  const onSaved = ({ text, size, mtime }: SavedInfo) => {
+    setContent(text)
+    setMeta((m) => (m ? { ...m, size, mtime } : m))
+  }
 
   const goBack = () => {
     const parts = path.split('/').filter(Boolean)
@@ -273,6 +319,38 @@ export default function FileViewer({ path, pinnedRef }: Props) {
   // states (where activeTab is undefined).
   const showWrapToggle = activeTab === 'code' || activeTab === 'blame'
 
+  const canEdit =
+    write && !pinnedRef && (meta.kind === 'text' || meta.kind === 'markdown') && content !== null && meta.size <= INLINE_CAP
+
+  if (editing) {
+    return (
+      <EditSession
+        path={path}
+        filename={filename}
+        initial={editing.initial}
+        etag={editing.etag}
+        wrap={wrap}
+        onSaved={onSaved}
+        onClose={() => setEditing(null)}
+        renderHead={(actions) => (
+          <FileHead
+            filename={filename}
+            mime={meta.mime}
+            size={meta.size}
+            mtime={meta.mtime}
+            path={path}
+            icon={iconForFile(iconEntry)}
+            onBack={goBack}
+            onCopyLink={onCopyLink}
+            showDownload={false}
+            wrapToggle={{ wrap, onToggle: () => setWrap(!wrap) }}
+            editActions={actions}
+          />
+        )}
+      />
+    )
+  }
+
   return (
     <div className="file-detail">
       <FileHead
@@ -287,6 +365,8 @@ export default function FileViewer({ path, pinnedRef }: Props) {
         onCopyLink={onCopyLink}
         onCopyPermalink={permalink ? () => onCopyPermalink(permalink) : undefined}
         showDownload
+        onEdit={canEdit ? onEdit : undefined}
+        opening={opening}
         wrapToggle={
           showWrapToggle
             ? { wrap, onToggle: () => setWrap(!wrap) }
@@ -342,6 +422,10 @@ interface HeadProps {
   onCopyPermalink?: () => void
   showDownload: boolean
   wrapToggle?: { wrap: boolean; onToggle: () => void }
+  onEdit?: () => void
+  opening?: boolean
+  // While editing, Save and Close replace the viewing actions.
+  editActions?: EditActions
 }
 
 function FileHead({
@@ -357,6 +441,9 @@ function FileHead({
   onCopyPermalink,
   showDownload,
   wrapToggle,
+  onEdit,
+  opening,
+  editActions,
 }: HeadProps) {
   const sub: string[] = []
   if (mime) sub.push(mime)
@@ -391,6 +478,22 @@ function FileHead({
         </div>
       </div>
       <div className="file-head-actions">
+        {editActions && (
+          <>
+            <button
+              className="btn btn-sm primary"
+              onClick={editActions.onSave}
+              disabled={!editActions.dirty || editActions.saving}
+              aria-label={editActions.saving ? 'Saving' : 'Save'}
+              title="Save (Ctrl+S)"
+            >
+              <SaveIcon /> <span className="btn-label">{editActions.saving ? 'Saving…' : 'Save'}</span>
+            </button>
+            <button className="btn btn-sm" onClick={editActions.onClose} aria-label="Close" title="Close the editor">
+              <CloseIcon /> <span className="btn-label">Close</span>
+            </button>
+          </>
+        )}
         {wrapToggle && (
           <button
             className="icon-btn"
@@ -402,14 +505,27 @@ function FileHead({
             <WrapIcon />
           </button>
         )}
-        <button
-          className="icon-btn"
-          onClick={onCopyLink}
-          aria-label="Copy link"
-          title="Copy link"
-        >
-          <LinkIcon />
-        </button>
+        {!editActions && (
+          <button
+            className="icon-btn"
+            onClick={onCopyLink}
+            aria-label="Copy link"
+            title="Copy link"
+          >
+            <LinkIcon />
+          </button>
+        )}
+        {onEdit && (
+          <button
+            className="btn btn-sm"
+            onClick={onEdit}
+            disabled={opening}
+            aria-label="Edit"
+            title="Edit this file"
+          >
+            <PencilIcon /> <span className="btn-label">{opening ? 'Opening…' : 'Edit'}</span>
+          </button>
+        )}
         {onCopyPermalink && (
           <button
             className="btn btn-sm"

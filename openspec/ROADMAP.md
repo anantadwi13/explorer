@@ -14,7 +14,7 @@ The rule for all of it: **if there is a password, everything needs login.** A pl
 | `EXPLORER_PASSWORD=… explorer . --write` | yours | login | login |
 
 1. **Password login** — done; archived as `openspec/changes/archive/2026-12-20-password-login/`, spec in `openspec/specs/access-control/spec.md`.
-2. **`--write` and editing**
+2. **`--write` and editing** — done; archived as `openspec/changes/archive/2026-12-20-write-mode-editing/`, spec in `openspec/specs/write-mode/spec.md`.
    - Flag name: `--write` (one switch for all write operations).
    - With `--write` and `EXPLORER_PASSWORD` unset or empty, generate a password on each start and print it: `  🔒 password: k7qm-2xvd-9prt (generated; set EXPLORER_PASSWORD to keep one)`. Never generate one without `--write`.
    - Generator: 12 characters from `crypto/rand`, lowercase letters and digits without `0 1 l o` (32 characters, quick to type on a phone), in three dash-joined groups of four; about 60 bits. A new one each start, which logs browsers out.

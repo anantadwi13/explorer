@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-`explorer` is a single-binary local directory browser: a Go HTTP server with an embedded React+Vite SPA. Point it at a directory; it serves a read-only browser over HTTP with markdown/text/image preview and deep-linkable URLs.
+`explorer` is a single-binary local directory browser: a Go HTTP server with an embedded React+Vite SPA. Point it at a directory; it serves a read-only-by-default browser over HTTP with markdown/text/image preview and deep-linkable URLs. With `--write` (and always a login) text files can be edited in the browser.
 
 ## Commands
 
@@ -41,17 +41,21 @@ The React SPA builds to `internal/server/ui/dist/` (configured in `web/vite.conf
 
 **Every** path-accepting endpoint (`/api/tree`, `/api/meta`, `/raw/*`) flows through `internal/server/resolver.Resolver.Resolve`. The served root is resolved once at startup (`filepath.EvalSymlinks` + `filepath.Abs` in `cmd/explorer/main.go`). Per-request, `Resolve` cleans the input, rejects `..`/absolute paths, joins to root, `EvalSymlinks` the result, and verifies prefix-containment under the root before any file open. Symlinks pointing outside the root return `ErrOutsideRoot` (HTTP 400) and are silently dropped from `/api/tree` listings — see `TestTreeOutsideRootSymlinkDropped`. Don't add a new endpoint that touches the filesystem without going through the resolver.
 
-Errors are typed (`not_found`, `permission_denied`, `outside_root`, `not_regular`, `too_large`, `not_utf8`, `internal_error`) and serialized via `internal/server/errors.go` as `{error, message}` JSON with mapped HTTP status codes. The TS `ApiError` union in `web/src/api/types.ts` mirrors this exactly — keep both sides in sync.
+Errors are typed (`not_found`, `permission_denied`, `outside_root`, `not_regular`, `too_large`, `not_utf8`, `internal_error`, plus `unauthorized`, `forbidden_origin`, `read_only`, `forbidden_path`, `conflict`) and serialized via `internal/server/errors.go` as `{error, message}` JSON with mapped HTTP status codes. The TS `ApiError` union in `web/src/api/types.ts` mirrors this exactly — keep both sides in sync.
 
 ### Access control is a gate in front of the whole mux
 
-`Server.ServeHTTP` (`internal/server/server.go`) runs before the mux: `/raw/` hardening headers, then the `Origin`-vs-`Host` check (non-`GET`/`HEAD`/`OPTIONS` only, always on, → `forbidden_origin`), then — only when `EXPLORER_PASSWORD` is non-empty — a session check for every path under `/api/` (including unknown ones) and `/raw/`, except `POST /api/login`. Static SPA routes stay public. A new `/api/…` route is protected automatically; keep it that way instead of wrapping handlers. Sessions, the constant-time compare and the 1 s failed-login lane live in `internal/server/auth`. The SPA handles `unauthorized` once, in `web/src/api/session.ts` (`rawFetch`), and `/login` sits outside `GitInfoProvider` so git info is re-fetched after login. Contract: `openspec/specs/access-control/spec.md`.
+`Server.ServeHTTP` (`internal/server/server.go`) runs before the mux: `/raw/` hardening headers, then the `Origin`-vs-`Host` check (non-`GET`/`HEAD`/`OPTIONS` only, always on, → `forbidden_origin`), then — only when `EXPLORER_PASSWORD` is non-empty — a session check for every path under `/api/` (including unknown ones) and `/raw/`, except `POST /api/login`. A `PUT` on `/raw/` without `--write` is refused with `read_only` before even the `Origin` check. Static SPA routes stay public. A new `/api/…` route is protected automatically; keep it that way instead of wrapping handlers. Sessions, the constant-time compare and the 1 s failed-login lane live in `internal/server/auth`. The SPA handles `unauthorized` once, in `web/src/api/session.ts` (`rawFetch`), and `/login` sits outside `GitInfoProvider` so git info is re-fetched after login. Contract: `openspec/specs/access-control/spec.md`.
+
+### Write mode (`--write`)
+
+The only write is `PUT /raw/<path>` (`internal/server/write.go`), enabled by `server.WithWrite()`. `main.go` passes it for `--write` and, when `EXPLORER_PASSWORD` is unset or empty, generates the password with `auth.GeneratePassword()` — so write mode always has a login; never generate a password without `--write`. Checks run in the order the `write-mode` spec lists (path via the resolver, `.git` segment on request and resolved path, text/markdown kind, `If-Match` required and equal to `*` or the current ETag from `etagFor`, 5 MB, UTF-8), then one save at a time: temp file in the same directory, fsync, original permission bits, rename over the resolved path. Don't add another endpoint that writes without going through these checks. `GET /api/capabilities` → `{write}` feeds the SPA's `CapabilitiesProvider`. The editor is CodeMirror 6 in `web/src/components/editor/CodeEditor.tsx`, loaded with `React.lazy` from `EditSession.tsx`; keep every `codemirror` / `@codemirror/*` / `@lezer/*` import inside that chunk. `App.tsx` uses a data router (`createBrowserRouter`) so `EditSession` can `useBlocker` unsaved changes. Contract: `openspec/specs/write-mode/spec.md` (the change `write-mode-editing` until archived).
 
 ### Three endpoint shapes, three roles
 
 - `GET /api/tree?path=<rel>` — JSON listing of a single folder level. Lazy: no recursion. Sort is dirs-first, then case-insensitive name. Hidden files (`.foo`) are included.
 - `GET /api/meta?path=<rel>` — JSON metadata only (`size`, `mtime`, `mime`, `kind`) for previewable files; never returns content. Cap is `inlineSizeCap = 5 * 1024 * 1024` (named constant in `internal/server/api.go`); enforcement is client-side. The SPA loads markdown/text/image bytes via `/raw/`. Directories return `not_regular`.
-- `GET /raw/<path>` — streams bytes with `Content-Type` from MIME detection; every response (errors too) carries `Content-Security-Policy: sandbox` + `X-Content-Type-Options: nosniff`, and script-capable types (`text/html`, `application/xhtml+xml`, `image/svg+xml`, `text/xml`, `application/xml`) get `Content-Disposition: attachment; filename*=UTF-8''…`; every other type has no `Content-Disposition` (the SPA's `<a download>` handles save-vs-display). Don't remove these headers — they are what stops a served HTML/SVG file from running as the logged-in user.
+- `GET /raw/<path>` (and `PUT` in write mode, see above; other methods → 405 `bad_request`) — streams bytes with `Content-Type` from MIME detection; every response (errors too) carries `Content-Security-Policy: sandbox` + `X-Content-Type-Options: nosniff`, and script-capable types (`text/html`, `application/xhtml+xml`, `image/svg+xml`, `text/xml`, `application/xml`) get `Content-Disposition: attachment; filename*=UTF-8''…`; every other type has no `Content-Disposition` (the SPA's `<a download>` handles save-vs-display). Don't remove these headers — they are what stops a served HTML/SVG file from running as the logged-in user.
 
 The SPA's `/view/<path>/` (folder, trailing slash) vs `/view/<path>` (file, no slash) convention is reconciled in `web/src/pages/ViewPage.tsx`: it calls `/api/tree` first; if the server says `not_regular`, falls back to `FileViewer`.
 
@@ -61,7 +65,7 @@ The SPA's `/view/<path>/` (folder, trailing slash) vs `/view/<path>` (file, no s
 
 ### CLI flag parsing is custom
 
-`cmd/explorer/main.go` partitions argv into flag-args and positional-args manually so `<dir>` can appear before or after `--port`/`--host`. Don't switch to plain `flag.Parse()` — it would break `explorer . --port 9000` ordering documented in tests/docs.
+`cmd/explorer/main.go` partitions argv into flag-args and positional-args manually so `<dir>` can appear before or after `--port`/`--host`. Boolean flags (`--write`, `--version`, `-v`, `--help`, `-h`) are listed in `boolFlags` and never take the next argument — add new boolean flags there, or `explorer --newflag .` will lose the directory. Don't switch to plain `flag.Parse()` — it would break `explorer . --port 9000` ordering documented in tests/docs.
 
 ### SPA conventions
 
@@ -78,6 +82,7 @@ The SPA's `/view/<path>/` (folder, trailing slash) vs `/view/<path>` (file, no s
 The `openspec/` directory holds spec-driven-development artifacts. Behavior contracts are split across these capabilities — treat each file as the canonical contract for its area when changing server or SPA behavior:
 
 - `openspec/specs/access-control/spec.md` — optional `EXPLORER_PASSWORD`, `POST /api/login`, sessions, failed-login slow-down, the gate, the `Origin` check.
+- `openspec/specs/write-mode/spec.md` — `--write`, `GET /api/capabilities`, `PUT /raw/` saves and the paths that can never be written.
 - `openspec/specs/cli/spec.md` — CLI flag parsing, playground banner, non-loopback warning, `--version`/`-v`, graceful shutdown, embedded SPA assets contract.
 - `openspec/specs/http-api/spec.md` — `/api/tree`, `/api/meta`, `/raw/*`, server-side MIME classification, `{error, message}` error envelope.
 - `openspec/specs/path-resolver/spec.md` — path-traversal containment, symlink rules, the security boundary. Referenced by both `http-api` and `git-reader`.

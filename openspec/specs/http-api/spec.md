@@ -191,7 +191,7 @@ Detection SHALL remain extension-first: if a file's extension matches the regist
 
 ### Requirement: Raw file streaming endpoint
 
-The server SHALL expose `GET /raw/<path>` which streams the file's bytes with a `Content-Type` header set from MIME detection. Every `/raw/` response, in both modes and including error responses, SHALL carry `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`. When the served `Content-Type` is `text/html`, `application/xhtml+xml`, `image/svg+xml`, `text/xml` or `application/xml` (ignoring parameters such as `charset`), the response SHALL also carry `Content-Disposition: attachment; filename*=UTF-8''<file's base name, percent-encoded>`. For every other type the endpoint SHALL NOT set `Content-Disposition`. The endpoint SHALL NOT inspect query parameters other than the optional `ref` parameter described below.
+The server SHALL expose `GET /raw/<path>` which streams the file's bytes with a `Content-Type` header set from MIME detection. In write mode the same path SHALL also accept `PUT` to save a text file, as defined by the `write-mode` capability's "Saving a text file" requirement; without write mode `PUT` SHALL answer `read_only`. Methods other than `GET`, `HEAD` and `PUT` SHALL answer HTTP 405 with error `bad_request`. Every `/raw/` response, in both modes and including error responses, SHALL carry `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`. When the served `Content-Type` is `text/html`, `application/xhtml+xml`, `image/svg+xml`, `text/xml` or `application/xml` (ignoring parameters such as `charset`), the response SHALL also carry `Content-Disposition: attachment; filename*=UTF-8''<file's base name, percent-encoded>`. For every other type the endpoint SHALL NOT set `Content-Disposition`. The endpoint SHALL NOT inspect query parameters other than the optional `ref` parameter described below.
 
 When `ref` is absent, the endpoint serves the working-tree file and SHALL apply the path-traversal and symlink-containment rules from the `path-resolver` capability.
 
@@ -290,7 +290,7 @@ Two limitations are accepted. A working-tree file that is overwritten in place w
 
 ### Requirement: Error responses
 
-API endpoints SHALL return typed errors for predictable failure modes so the SPA can render specific messages. Recognised error types: `not_found`, `permission_denied`, `outside_root`, `not_regular`, `too_large`, `not_utf8`, `unknown_ref`, `unauthorized`, `forbidden_origin`. Unknown failures SHALL surface as a generic `internal_error`.
+API endpoints SHALL return typed errors for predictable failure modes so the SPA can render specific messages. Recognised error types: `not_found`, `permission_denied`, `outside_root`, `not_regular`, `too_large`, `not_utf8`, `unknown_ref`, `unauthorized`, `forbidden_origin`, `read_only`, `forbidden_path`, `conflict`. Unknown failures SHALL surface as a generic `internal_error`.
 
 The `unknown_ref` type SHALL be returned when an endpoint that accepts a `ref` parameter receives a value that does not resolve to a commit (unknown SHA, ambiguous prefix, malformed value, or `ref` set on a served root with no git repository). HTTP status for `unknown_ref` is 404.
 
@@ -332,4 +332,21 @@ The `unauthorized` type SHALL be returned with HTTP 401 when a password is confi
 
 - **WHEN** a `POST` request carries an `Origin` whose host differs from `Host`
 - **THEN** the response is a typed `forbidden_origin` error (HTTP 403)
+
+The `read_only` type SHALL be returned with HTTP 403 when a request would change a file and the binary was not started with `--write`. The `forbidden_path` type SHALL be returned with HTTP 403 when a change targets a path that can never be written, such as anything inside `.git/`. The `conflict` type SHALL be returned with HTTP 412 when a save's `If-Match` does not match the file's current `ETag`.
+
+#### Scenario: Save on a read-only server
+
+- **WHEN** the binary runs without `--write` and a client sends `PUT /raw/notes.md`
+- **THEN** the response is a typed `read_only` error (HTTP 403)
+
+#### Scenario: Save that conflicts
+
+- **WHEN** a save's `If-Match` names an older version of the file
+- **THEN** the response is a typed `conflict` error (HTTP 412)
+
+#### Scenario: Unsupported method on raw
+
+- **WHEN** a client sends `DELETE /raw/notes.md`
+- **THEN** the response is HTTP 405 with error `bad_request`
 

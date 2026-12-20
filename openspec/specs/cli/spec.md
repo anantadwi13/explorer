@@ -6,7 +6,7 @@ The `explorer` binary's command-line surface and startup lifecycle: positional a
 ## Requirements
 ### Requirement: CLI invocation and flags
 
-The `explorer` binary SHALL accept a single positional argument naming the directory to serve (the "served root") and SHALL accept optional flags `--port`, `--host`, and `--version` (alias `-v`). The default `--port` SHALL be `8080`. The default `--host` SHALL be `127.0.0.1`. Invocation without a directory argument or with a path that is not an existing readable directory SHALL fail with a non-zero exit code and a message on stderr, **except** when `--version` (or `-v`) is supplied — in that case the binary SHALL print the version line and exit 0 before validating the directory argument.
+The `explorer` binary SHALL accept a single positional argument naming the directory to serve (the "served root") and SHALL accept optional flags `--port`, `--host`, `--write`, and `--version` (alias `-v`). `--write` turns on write mode (see the `write-mode` capability). Flags MAY appear before or after the directory. Boolean flags (`--write`, `--version`, `-v`, `--help`, `-h`) SHALL NOT take the following argument as their value, so `explorer --write /some/dir` serves `/some/dir`; the `--flag=value` form SHALL keep working for every flag. The default `--port` SHALL be `8080`. The default `--host` SHALL be `127.0.0.1`. Invocation without a directory argument or with a path that is not an existing readable directory SHALL fail with a non-zero exit code and a message on stderr, **except** when `--version` (or `-v`) is supplied — in that case the binary SHALL print the version line and exit 0 before validating the directory argument.
 
 The same invocation contract SHALL apply when the binary is executed via the Go toolchain using the module path `github.com/anantadwi13/explorer/cmd/explorer`, including `go run github.com/anantadwi13/explorer/cmd/explorer@latest <dir> [flags...]` and the binary produced by `go install github.com/anantadwi13/explorer/cmd/explorer@latest`.
 
@@ -24,7 +24,7 @@ explorer (playground build — password login, no audit; do not expose publicly)
 
 When the existing non-loopback warning is emitted (because `--host` is not `127.0.0.1`, `::1`, or `localhost`), the playground banner SHALL appear strictly before the non-loopback warning. Without a password, the non-loopback warning text and its position relative to the served-root and URL lines SHALL NOT change. With a password, the warning SHALL keep its position and its text SHALL end with `anyone on this network can reach the login page.` instead of `anyone on this network can read these files.`
 
-With a password, the startup output SHALL also print, after the URL line and before any non-loopback warning, the line `  🔒 password required (EXPLORER_PASSWORD)` followed by the line `  ⚠ the password is sent over plain HTTP — fine on a trusted network, not on public Wi-Fi.` The password itself SHALL NOT be printed. Without a password, the startup output SHALL be identical to the output before this requirement changed.
+With a password, the startup output SHALL also print, after the URL line and before any non-loopback warning, in this order: a lock line; when `--write` is given, the line `  ✎ write mode: files can be changed after login`; and the line `  ⚠ the password is sent over plain HTTP — fine on a trusted network, not on public Wi-Fi.` When the password came from `EXPLORER_PASSWORD`, the lock line SHALL be `  🔒 password required (EXPLORER_PASSWORD)` and the password SHALL NOT be printed anywhere. When it was generated (see the `access-control` capability), the lock line SHALL be `  🔒 password: <generated password> (generated; set EXPLORER_PASSWORD to keep one)`. Without a password, the startup output SHALL be identical to the output before this requirement changed.
 
 The `--help` (and any usage-error) output SHALL include, immediately after the `Usage:` line and before the flag defaults, the exact two-line footer (each line indented with two leading spaces):
 
@@ -33,7 +33,7 @@ The `--help` (and any usage-error) output SHALL include, immediately after the `
   unless you trust your network.
 ```
 
-After the flag defaults, the `--help` (and any usage-error) output SHALL include an `Environment:` section that names `EXPLORER_PASSWORD` and states that setting it requires a login for every file and API request; an empty value counts as unset.
+After the flag defaults, the `--help` (and any usage-error) output SHALL include an `Environment:` section that names `EXPLORER_PASSWORD` and states that setting it requires a login for every file and API request; an empty value counts as unset. The flag defaults SHALL list `--write` with a description saying it allows editing files and always requires a login.
 
 The `--version` (and `-v`) flag SHALL print exactly one line to stdout in the form `<version> (commit <commit>, built <buildDate>)` and SHALL exit with status 0. The values of `<version>`, `<commit>`, and `<buildDate>` are injected at link time by the release pipeline (see the `release-distribution` capability); locally-built binaries print the literal default `dev (commit unknown, built unknown)`. The `--version` flag SHALL NOT print the playground banner, the non-loopback warning, or any other line. When `--version` is combined with any other flag or positional argument, those other inputs SHALL be ignored and the version line SHALL be printed regardless.
 
@@ -79,6 +79,25 @@ The `--version` (and `-v`) flag SHALL print exactly one line to stdout in the fo
 - **WHEN** the user runs `explorer --help`
 - **THEN** the output contains an `Environment:` section after the flag defaults
 - **AND** that section names `EXPLORER_PASSWORD`
+
+#### Scenario: Write mode with a generated password
+
+- **WHEN** the user runs `explorer --write /some/dir` without `EXPLORER_PASSWORD`
+- **THEN** the binary serves `/some/dir`
+- **AND** the first line of stdout is the password-login banner
+- **AND** stdout contains `  🔒 password: <12 characters in three dash-separated groups> (generated; set EXPLORER_PASSWORD to keep one)`
+- **AND** the next line is `  ✎ write mode: files can be changed after login`, followed by the plain-HTTP warning
+
+#### Scenario: Write mode with an own password
+
+- **WHEN** the user runs `EXPLORER_PASSWORD=s3cret-long-phrase explorer /some/dir --write`
+- **THEN** stdout contains `🔒 password required (EXPLORER_PASSWORD)` and the write-mode line
+- **AND** stdout does not contain `s3cret-long-phrase`
+
+#### Scenario: Boolean flag before the directory
+
+- **WHEN** the user runs `explorer --write . --port 9000`
+- **THEN** the binary serves `.` on port 9000 in write mode
 
 #### Scenario: Missing directory argument
 

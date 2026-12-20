@@ -18,7 +18,7 @@ function redirectToLogin(): void {
   const next = pathname + search + hash
   const target = '/login?next=' + encodeURIComponent(next)
   window.history.replaceState(window.history.state, '', target)
-  // BrowserRouter listens for popstate; replaceState alone does not notify it.
+  // The router listens for popstate; replaceState alone does not notify it.
   window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
 }
 

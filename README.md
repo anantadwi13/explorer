@@ -23,7 +23,7 @@ A single-binary local directory browser — point it at a folder, open the URL, 
 
 ## Why explorer?
 
-Sometimes you just want to read the markdown notes, text files, and images on your laptop from the couch — on a phone, in a browser, without copying anything anywhere. `explorer` is a single static Go binary that serves a chosen directory over HTTP as a read-only browser, with markdown rendering, inline images, and deep-linkable URLs. No accounts, no writes, no cloud.
+Sometimes you just want to read the markdown notes, text files, and images on your laptop from the couch — on a phone, in a browser, without copying anything anywhere. `explorer` is a single static Go binary that serves a chosen directory over HTTP as a read-only-by-default browser, with markdown rendering, inline images, and deep-linkable URLs. Start it with `--write` to edit text files in the browser. No accounts, no cloud.
 
 ## Install
 
@@ -157,6 +157,9 @@ explorer . --host 0.0.0.0
 
 # Require a password (log in once per browser; sessions last 30 days)
 EXPLORER_PASSWORD='a-long-passphrase' explorer . --host 0.0.0.0
+
+# Allow editing text files (always needs a login; a password is generated if none is set)
+explorer . --write
 ```
 
 With `EXPLORER_PASSWORD` set, every API and `/raw/` request needs a login session; the page shell itself stays public because it contains no file data. An empty value counts as unset (no login). Prefer a long password: wrong guesses are slowed to about one per second for everyone together, which makes guessing slow but not impossible. The password is read from the environment (never a flag, so it stays out of the process list) and is never printed. Sessions live in memory and end when the server restarts. With a password, the startup output looks like this:
@@ -169,6 +172,28 @@ explorer serving /home/alice/docs
   ⚠ the password is sent over plain HTTP — fine on a trusted network, not on public Wi-Fi.
   ⚠ host is not loopback — anyone on this network can reach the login page.
 ```
+
+### Editing (`--write`)
+
+`--write` turns on write mode: the file viewer gets an **Edit** button for text and markdown files (UTF-8, up to 5 MB, not when viewing a commit). It opens an editor with syntax highlighting, a **Save** button and `Ctrl/Cmd+S`; the editor code is only downloaded when you press **Edit**. Write mode always needs a login. With `EXPLORER_PASSWORD` unset or empty, a password is generated on each start and printed in the terminal (a new one each time, which logs browsers out; set `EXPLORER_PASSWORD` to keep one):
+
+```
+explorer (playground build — password login, no audit; do not expose publicly)
+explorer serving /home/alice/docs
+  → http://127.0.0.1:8080
+  🔒 password: k7qm-2xvd-9prt (generated; set EXPLORER_PASSWORD to keep one)
+  ✎ write mode: files can be changed after login
+  ⚠ the password is sent over plain HTTP — fine on a trusted network, not on public Wi-Fi.
+```
+
+What saving does and does not do:
+
+- The file is replaced atomically (temporary file in the same folder, then rename) and keeps its permission bits. A symlink inside the root keeps pointing at its updated target.
+- If the file changed on disk after you pressed **Edit**, saving shows "This file changed on disk since you opened it." with **Overwrite** and **Cancel** instead of replacing it silently.
+- A leading byte-order mark is kept. Line endings are kept as one kind: a file with at least as many CRLF as bare LF is saved with CRLF everywhere, otherwise with LF everywhere, so a file with mixed line endings comes out uniform.
+- The rename gives the file a new inode: hard links to it stop sharing its content, and the file becomes owned by the user running `explorer`.
+- Nothing inside a `.git` folder can be written, and there is no way to create, rename, delete or upload files yet.
+- Leaving the editor with unsaved changes asks "Discard changes?"; closing or reloading the tab triggers the browser's own warning.
 
 When `--host` is not a loopback address, the startup banner prints a warning:
 
@@ -186,6 +211,7 @@ explorer serving /home/alice/docs
 |------|---------|-------------|
 | `--port` | `8080` | TCP port to listen on |
 | `--host` | `127.0.0.1` | Address to bind to |
+| `--write` | off | Allow editing text files. Always requires a login: a password is generated when `EXPLORER_PASSWORD` is unset or empty |
 | `--version`, `-v` | — | Print `<version> (commit <short-sha>, built <yyyy-mm-dd>)` and exit |
 
 | Environment variable | Description |
@@ -194,7 +220,7 @@ explorer serving /home/alice/docs
 
 ## Features
 
-- Serves any local directory over HTTP as a read-only browser
+- Serves any local directory over HTTP as a read-only-by-default browser; `--write` adds an in-browser editor for text files
 - Embedded React SPA: markdown rendering (GFM), syntax-highlighted text viewer for 35+ languages (Go, TypeScript, Python, Kotlin, Swift, Rust, JSON, TOML, and more), inline images, download button for everything else
 - Mobile-first responsive layout; desktop shows a persistent tree sidebar
 - Deep-linkable URLs for every folder and file
@@ -216,13 +242,13 @@ When `explorer` is pointed at a directory whose top level contains a `.git` entr
 
 The capability is **strictly gated** on a `.git` entry at the served root itself — ancestor `.git` directories are not walked. When the gate is not satisfied, every `/api/git/*` endpoint returns `not_a_repo` and the SPA hides all git affordances, so users of non-repo directories see exactly no change.
 
-Everything is **read-only**: no `checkout`, `commit`, `stage`, `fetch`, `push`, or any other write operation exists. The implementation uses [go-git](https://github.com/go-git/go-git), so the binary still has no runtime dependency on the `git` CLI.
+The git surface is **read-only**: no `checkout`, `commit`, `stage`, `fetch`, `push`, or any other write operation exists. The implementation uses [go-git](https://github.com/go-git/go-git), so the binary still has no runtime dependency on the `git` CLI.
 
 ## Security model
 
 `explorer` is designed for trusted, local use:
 
-- **Read-only.** No write, update, or delete endpoints exist. The binary never modifies the served tree.
+- **Read-only by default.** Without `--write` the only way a request could change a file, `PUT /raw/<path>`, answers `403 read_only` and the binary never modifies the served tree. With `--write` a login is always required, saves must pass the same `Origin` check and carry the ETag of the version being replaced, and nothing inside `.git/` can be written. There are still no create, rename or delete endpoints.
 - **Loopback by default.** `--host` defaults to `127.0.0.1`, so out of the box only your own machine can reach it.
 - **Path-traversal containment.** Every path-accepting endpoint resolves the request relative to the served root, rejects `..` and absolute paths, and follows symlinks only if the resolved target stays inside the root. Symlinks pointing outside the root are silently dropped from listings and return `400 outside_root` when accessed directly.
 - **Optional password.** Without `EXPLORER_PASSWORD` there is no authentication at all and no per-file ACL. With it, a single shared password gates every `/api/` and `/raw/` route; the session cookie is `HttpOnly` and `SameSite=Strict`, failed logins are slowed globally, and non-`GET` requests from another origin are refused.
@@ -251,7 +277,7 @@ make e2e-deps         # one-time: install playwright browser system libs (needs 
 
 ### End-to-end tests
 
-The `make e2e` target builds the binary, regenerates the sample-repo fixture (deterministic SHAs), and runs Playwright against three instances of the binary — one pointed at the sample repo, one at a non-repo directory, and one behind a password — to exercise the git surface and the login end to end. On a fresh machine run `make e2e-deps` once to install the browser system libraries (this uses `sudo`). The Playwright workspace lives under `e2e/` and is independent of the SPA's `package.json` so SPA builds don't pull Playwright as a transitive dev dep.
+The `make e2e` target builds the binary, regenerates the sample-repo fixture (deterministic SHAs), and runs Playwright against several instances of the binary — one pointed at the sample repo, one at a non-repo directory, one behind a password, and one with `--write` serving a throwaway folder in the OS temp directory — to exercise the git surface, the login and the editor end to end. On a fresh machine run `make e2e-deps` once to install the browser system libraries (this uses `sudo`). The Playwright workspace lives under `e2e/` and is independent of the SPA's `package.json` so SPA builds don't pull Playwright as a transitive dev dep.
 
 `internal/server/ui/dist/` is committed to source control so module-proxy installs (`go install`, `go run`) ship a working SPA. **Run `make web-commit` whenever you change anything under `web/src/`** so the embedded build stays in sync.
 
@@ -265,7 +291,7 @@ These are intentionally deferred:
 - README auto-render in folder listings
 - Tree pagination per folder
 - Multi-user accounts (a single optional shared password exists)
-- Write / update / delete
+- Create / rename / delete / upload (saving an edited text file with `--write` exists)
 - PDF, Office, video, audio preview
 
 ## Troubleshooting

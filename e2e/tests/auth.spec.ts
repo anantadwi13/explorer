@@ -4,7 +4,7 @@ import { AUTH_PASSWORD } from '../auth-password'
 test('logged-out deep link goes to login, then back to the file', async ({ page }) => {
   await page.goto('/view/README.md')
   await expect(page).toHaveURL(/\/login\?next=%2Fview%2FREADME\.md$/)
-  await page.getByLabel('Password').fill(AUTH_PASSWORD)
+  await page.getByLabel('Password', { exact: true }).fill(AUTH_PASSWORD)
   await page.getByRole('button', { name: 'Log in' }).click()
   await expect(page).toHaveURL(/\/view\/README\.md$/)
   await expect(page.getByRole('heading').first()).toBeVisible()
@@ -13,7 +13,7 @@ test('logged-out deep link goes to login, then back to the file', async ({ page 
 
 test('wrong password shows an error, clears and focuses the field', async ({ page }) => {
   await page.goto('/login')
-  const field = page.getByLabel('Password')
+  const field = page.getByLabel('Password', { exact: true })
   await field.fill('definitely-wrong')
   await page.getByRole('button', { name: 'Log in' }).click()
   await expect(page.getByText('Wrong password')).toBeVisible()
@@ -24,7 +24,7 @@ test('wrong password shows an error, clears and focuses the field', async ({ pag
 
 test('the session cookie is HttpOnly and SameSite=Strict', async ({ page, context }) => {
   await page.goto('/login')
-  await page.getByLabel('Password').fill(AUTH_PASSWORD)
+  await page.getByLabel('Password', { exact: true }).fill(AUTH_PASSWORD)
   await page.getByRole('button', { name: 'Log in' }).click()
   await expect(page).toHaveURL(/\/$/)
   const cookies = await context.cookies()

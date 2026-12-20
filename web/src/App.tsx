@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { createBrowserRouter, Outlet, RouterProvider } from 'react-router-dom'
 import Layout from './components/Layout'
 import ViewPage from './pages/ViewPage'
 import NotFound from './pages/NotFound'
@@ -7,35 +7,47 @@ import CommitsListPage from './pages/git/CommitsListPage'
 import CommitDetailPage from './pages/git/CommitDetailPage'
 import StatusPage from './pages/git/StatusPage'
 import { GitInfoProvider } from './git/GitInfoContext'
+import { CapabilitiesProvider } from './capabilities/CapabilitiesContext'
 import GitGate from './git/GitGate'
 
-// The app proper. It sits under GitInfoProvider, which fetches once on mount;
-// because /login lives outside it, logging in remounts the provider and the
-// git info is fetched again, now with a session.
-function AppRoutes() {
+// The app proper. It sits under GitInfoProvider and CapabilitiesProvider,
+// which fetch once on mount; because /login lives outside them, logging in
+// remounts the providers and both are fetched again, now with a session.
+function AppShell() {
   return (
     <GitInfoProvider>
-      <Routes>
-        <Route path="/" element={<Layout />}>
-          <Route index element={<ViewPage />} />
-          <Route path="view/*" element={<ViewPage />} />
-          <Route path="git/commits" element={<GitGate><CommitsListPage /></GitGate>} />
-          <Route path="git/commits/:sha" element={<GitGate><CommitDetailPage /></GitGate>} />
-          <Route path="git/status" element={<GitGate><StatusPage /></GitGate>} />
-          <Route path="*" element={<NotFound />} />
-        </Route>
-      </Routes>
+      <CapabilitiesProvider>
+        <Outlet />
+      </CapabilitiesProvider>
     </GitInfoProvider>
   )
 }
 
+// A data router, so the editor can block navigation while there are unsaved
+// changes (useBlocker needs one).
+const routes = [
+  { path: '/login', element: <LoginPage /> },
+  {
+    element: <AppShell />,
+    children: [
+      {
+        path: '/',
+        element: <Layout />,
+        children: [
+          { index: true, element: <ViewPage /> },
+          { path: 'view/*', element: <ViewPage /> },
+          { path: 'git/commits', element: <GitGate><CommitsListPage /></GitGate> },
+          { path: 'git/commits/:sha', element: <GitGate><CommitDetailPage /></GitGate> },
+          { path: 'git/status', element: <GitGate><StatusPage /></GitGate> },
+          { path: '*', element: <NotFound /> },
+        ],
+      },
+    ],
+  },
+]
+
+const router = createBrowserRouter(routes)
+
 export default function App() {
-  return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="*" element={<AppRoutes />} />
-      </Routes>
-    </BrowserRouter>
-  )
+  return <RouterProvider router={router} />
 }

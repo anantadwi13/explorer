@@ -116,7 +116,9 @@ export default function Layout() {
         !!tgt &&
         (tgt.tagName === 'INPUT' ||
           tgt.tagName === 'TEXTAREA' ||
-          tgt.isContentEditable)
+          tgt.isContentEditable ||
+          // jsdom has no isContentEditable; the editor's content is one.
+          !!tgt.closest?.('[contenteditable="true"], .cm-editor'))
 
       const path = locationRef.current.pathname
       const onGitRoute = isGitRoute(path)

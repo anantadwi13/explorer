@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/anantadwi13/explorer/internal/server/auth"
@@ -16,9 +17,12 @@ type Server struct {
 	resolver *resolver.Resolver
 	mux      *http.ServeMux
 	auth     *auth.Auth // nil when no password is configured
+	write    bool       // write mode: files can be saved
+	saveMu   sync.Mutex // one save at a time
 }
 
 type config struct {
+	write     bool
 	password  string
 	failDelay time.Duration
 	hasDelay  bool
@@ -31,6 +35,12 @@ type Option func(*config)
 // WithPassword turns on login. An empty password means no login.
 func WithPassword(password string) Option {
 	return func(c *config) { c.password = password }
+}
+
+// WithWrite turns on write mode: files can be saved with PUT /raw/<path>.
+// It requires a password: New panics when write mode has none.
+func WithWrite() Option {
+	return func(c *config) { c.write = true }
 }
 
 // WithFailDelay overrides the one-second delay on a failed login (for tests).
@@ -50,7 +60,12 @@ func New(root string, opts ...Option) *Server {
 	for _, o := range opts {
 		o(&cfg)
 	}
-	s := &Server{root: root}
+	// Write mode without a login would let anyone who can reach the port
+	// change files; refuse to build such a server.
+	if cfg.write && cfg.password == "" {
+		panic("server: write mode requires a password")
+	}
+	s := &Server{root: root, write: cfg.write}
 	if cfg.password != "" {
 		var aopts []auth.Option
 		if cfg.hasDelay {
@@ -72,6 +87,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p := path.Clean("/" + r.URL.Path)
 	if isRawPath(p) || isRawPath(r.URL.Path) {
 		setRawSecurityHeaders(w)
+	}
+
+	// Without write mode a save is refused before anything else about the
+	// request is looked at.
+	if r.Method == http.MethodPut && (isRawPath(p) || isRawPath(r.URL.Path)) && !s.write {
+		writeError(w, errKindReadOnly, "the server is read-only; start it with --write to edit files", http.StatusForbidden)
+		return
 	}
 
 	if !originAllowed(r) {

@@ -55,7 +55,24 @@ func encodeFilename(name string) string {
 	return b.String()
 }
 
+// etagFor is the validator /raw/ sends for a working-tree file; a save's
+// If-Match is compared against the same string.
+func etagFor(info os.FileInfo) string {
+	return fmt.Sprintf(`"%x-%x"`, info.ModTime().UnixNano(), info.Size())
+}
+
 func (s *Server) handleRaw(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead:
+	case http.MethodPut:
+		s.handlePut(w, r)
+		return
+	default:
+		w.Header().Set("Allow", "GET, HEAD, PUT")
+		writeError(w, errKindBadRequest, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
 	// Strip the /raw/ prefix; the rest is the percent-decoded path (net/http decodes for us).
 	urlPath := r.URL.Path
 	reqPath := strings.TrimPrefix(urlPath, "/raw/")
@@ -94,7 +111,7 @@ func (s *Server) handleRaw(w http.ResponseWriter, r *http.Request) {
 		writeError(w, "internal_error", err.Error(), http.StatusInternalServerError)
 		return
 	}
-	etag := fmt.Sprintf(`"%x-%x"`, info.ModTime().UnixNano(), info.Size())
+	etag := etagFor(info)
 	serveRaw(w, r, path.Base(reqPath), mime.Detect(res.AbsPath), etag, info.ModTime(), f)
 }
 

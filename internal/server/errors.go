@@ -24,6 +24,13 @@ const (
 	// access-control additions.
 	errKindUnauthorized    = "unauthorized"
 	errKindForbiddenOrigin = "forbidden_origin"
+
+	// write-mode additions.
+	errKindReadOnly      = "read_only"
+	errKindForbiddenPath = "forbidden_path"
+	errKindConflict      = "conflict"
+	errKindNotUTF8       = "not_utf8"
+	errKindPermission    = "permission_denied"
 )
 
 type apiError struct {

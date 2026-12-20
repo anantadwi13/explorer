@@ -10,6 +10,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/tree", s.handleTree)
 	s.mux.HandleFunc("/api/meta", s.handleMeta)
 	s.mux.HandleFunc("/api/login", s.handleLogin)
+	s.mux.HandleFunc("/api/capabilities", s.handleCapabilities)
 
 	// git-reader endpoints — all exact-match, all JSON, all read-only.
 	s.mux.HandleFunc("/api/git/info", s.handleGitInfo)

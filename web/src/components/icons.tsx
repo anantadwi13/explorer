@@ -249,3 +249,23 @@ export function EyeOffIcon(props: IconProps) {
     </svg>
   )
 }
+
+export function PencilIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+      stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z"/>
+      <path d="M14.5 6.5l3 3"/>
+    </svg>
+  )
+}
+
+export function SaveIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+      stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/>
+      <path d="M8 4v5h7V4M8 20v-6h8v6"/>
+    </svg>
+  )
+}
