@@ -250,6 +250,9 @@ func (r *Repo) lookupBlobByHash(h plumbing.Hash, _ string) *blobView {
 // readWorktreeFile loads the file at `path` from the working tree on disk.
 // The path is repo-relative; we join against the repo root via Worktree.
 func (r *Repo) readWorktreeFile(_ *gogit.Worktree, path string) *blobView {
+	if r.checkParent(path) != nil {
+		return nil
+	}
 	full := filepath.Join(r.root, filepath.FromSlash(path))
 	info, err := os.Lstat(full)
 	if err != nil {
