@@ -19,6 +19,7 @@ import { formatSize, formatDate } from './format'
 import { parseLineHash } from './lines'
 import Timestamp from './Timestamp'
 import { BackIcon, LinkIcon, DownloadIcon, WrapIcon, PinIcon } from './icons'
+import { errorMessage } from './errorMessage'
 import './FileViewer.css'
 
 interface Props {
@@ -257,7 +258,8 @@ export default function FileViewer({ path, pinnedRef }: Props) {
           onCopyLink={onCopyLink}
           showDownload={canDownload(error.error)}
         />
-        <FileLastCommitStrip path={path} pinnedRef={pinnedRef} />
+        {/* Nothing is read through an outward link, its history included. */}
+        {error.error !== 'outside_root' && <FileLastCommitStrip path={path} pinnedRef={pinnedRef} />}
         <ErrorBody error={error} filename={filename} path={path} pinnedRef={pinnedRef} />
       </div>
     )
@@ -476,7 +478,7 @@ function ErrorBody({
   return (
     <div className="vw-fallback" role="alert">
       <strong>{errorTitle(error.error)}</strong>
-      <p>{error.message}</p>
+      <p>{errorMessage(error)}</p>
     </div>
   )
 }

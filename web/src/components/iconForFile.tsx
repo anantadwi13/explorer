@@ -7,6 +7,7 @@ import {
   MarkdownIcon,
   TextIcon,
   CodeIcon,
+  LinkArrowIcon,
 } from './icons'
 
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp', 'ico'])
@@ -26,6 +27,7 @@ export type EntryKind = 'folder' | 'image' | 'markdown' | 'code' | 'text' | 'fil
 // generic file fallback for icon-picking purposes only.
 export function entryKind(entry: TreeEntry): EntryKind {
   if (entry.type === 'dir') return 'folder'
+  if (entry.type === 'outside_link') return 'file'
   const mime = entry.mime ?? ''
   if (mime.startsWith('image/')) return 'image'
   if (mime === 'text/markdown') return 'markdown'
@@ -39,7 +41,15 @@ export function entryKind(entry: TreeEntry): EntryKind {
   return 'file'
 }
 
+export function isLink(entry: TreeEntry): boolean {
+  return entry.type === 'outside_link' || !!entry.symlink
+}
+
 export function iconForFile(entry: TreeEntry): ReactNode {
+  if (isLink(entry)) {
+    const label = entry.type === 'outside_link' ? 'Points outside the served folder' : 'Symlink'
+    return <LinkArrowIcon role="img" aria-label={label} />
+  }
   switch (entryKind(entry)) {
     case 'folder': return <FolderIcon />
     case 'image': return <ImageIcon />

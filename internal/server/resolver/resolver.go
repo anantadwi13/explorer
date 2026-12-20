@@ -70,6 +70,9 @@ func (r *Resolver) Resolve(reqPath string) (*Result, error) {
 	// Evaluate symlinks on the joined path.
 	resolved, err := filepath.EvalSymlinks(joined)
 	if err != nil {
+		if leavesRoot(r.root, joined) {
+			return nil, &ResolveError{Kind: ErrOutsideRoot, Message: "path resolves outside served root"}
+		}
 		if os.IsNotExist(err) {
 			return nil, &ResolveError{Kind: ErrNotFound, Message: "no such file or directory"}
 		}

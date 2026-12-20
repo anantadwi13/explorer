@@ -79,24 +79,6 @@ func TestTreeRoot(t *testing.T) {
 	}
 }
 
-func TestTreeOutsideRootSymlinkDropped(t *testing.T) {
-	srv, _ := newTestServer(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/tree?path=", nil)
-	w := httptest.NewRecorder()
-	srv.ServeHTTP(w, req)
-
-	var resp struct {
-		Entries []struct{ Name string `json:"name"` } `json:"entries"`
-	}
-	json.NewDecoder(w.Body).Decode(&resp)
-
-	for _, e := range resp.Entries {
-		if e.Name == "link_out.txt" {
-			t.Error("out-of-root symlink should be omitted from listing")
-		}
-	}
-}
-
 func TestTreeNotFound(t *testing.T) {
 	srv, _ := newTestServer(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/tree?path=nonexistent", nil)

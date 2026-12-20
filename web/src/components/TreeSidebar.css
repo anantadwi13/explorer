@@ -79,3 +79,6 @@
   font-style: italic;
   font-size: 12px;
 }
+
+/* A link that cannot be opened; followed links keep the normal colour. */
+.tree-row.is-outside { color: var(--fg-faint); }

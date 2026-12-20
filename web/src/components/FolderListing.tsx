@@ -8,6 +8,7 @@ import { iconForFile, isImage } from './iconForFile'
 import EmptyState from './EmptyState'
 import { formatSize, formatDate } from './format'
 import Timestamp from './Timestamp'
+import { errorMessage } from './errorMessage'
 import './FolderListing.css'
 
 type SortKey = 'name' | 'modified' | 'size'
@@ -83,7 +84,7 @@ export default function FolderListing({ path }: Props) {
     return (
       <div className="listing-state listing-error" role="alert">
         <strong>{errorTitle(error.error)}</strong>
-        <p>{error.message}</p>
+        <p>{errorMessage(error)}</p>
       </div>
     )
   }
@@ -166,16 +167,19 @@ function ListRow({ entry, parentPath }: RowProps) {
   return (
     <Link to={href} className="row">
       <span className="row-icon">{iconForFile(entry)}</span>
-      <span className="row-name">{entry.name}</span>
+      <span className="row-name">
+        {entry.name}
+        {entry.type === 'outside_link' && <span className="row-note">points outside</span>}
+      </span>
       <span className="row-mod">
-        {entry.type === 'dir' ? (
+        {entry.type !== 'file' ? (
           '—'
         ) : (
           <Timestamp iso={entry.mtime} hoverOnly>{formatDate(entry.mtime)}</Timestamp>
         )}
       </span>
       <span className="row-size">
-        {entry.type === 'dir' ? '—' : formatSize(entry.size)}
+        {entry.type === 'file' ? formatSize(entry.size) : '—'}
       </span>
     </Link>
   )
@@ -199,7 +203,7 @@ function TileItem({ entry, parentPath }: RowProps) {
         {entry.name}
       </div>
       <div className="tile-meta">
-        {folder ? '' : formatSize(entry.size)}
+        {entry.type === 'outside_link' ? 'points outside' : folder ? '' : formatSize(entry.size)}
       </div>
     </Link>
   )
