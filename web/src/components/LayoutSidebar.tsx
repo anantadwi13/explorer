@@ -6,14 +6,15 @@ import ChangesBadge from '../git/ChangesBadge'
 interface Props {
   isOpen: boolean
   isMobileDrawer: boolean
+  isHidden: boolean
   onClose: () => void
   activePath: string
 }
 
-export function LayoutSidebar({ isOpen, isMobileDrawer, onClose, activePath }: Props) {
+export function LayoutSidebar({ isOpen, isMobileDrawer, isHidden, onClose, activePath }: Props) {
   const className = `sidebar${isMobileDrawer && isOpen ? ' is-open' : ''}`
   return (
-    <aside className={className} aria-label="File tree">
+    <aside id="sidebar" className={className} aria-label="File tree" hidden={isHidden}>
       <div className="sidebar-head">
         <div className="brand">
           <div className="brand-mark" aria-hidden="true">⌹</div>
@@ -37,7 +38,7 @@ export function LayoutSidebar({ isOpen, isMobileDrawer, onClose, activePath }: P
       )}
       <div className="sidebar-section">Folders</div>
         <div className="sidebar-tree">
-          <TreeSidebar activePath={activePath} />
+          <TreeSidebar activePath={activePath} hidden={isHidden} />
         </div>
     </aside>
   )

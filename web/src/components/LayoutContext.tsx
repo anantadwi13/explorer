@@ -8,6 +8,7 @@ export interface LayoutContextValue {
   isFileRoute: boolean
   showToast: (message: string, ms?: number) => void
   closeSidebar: () => void
+  isDesktop: boolean
 }
 
 export const LayoutContext = createContext<LayoutContextValue | null>(null)

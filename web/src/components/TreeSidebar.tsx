@@ -54,7 +54,13 @@ function useTreeStore(): TreeStore {
    return next
      }
 
-export default function TreeSidebar({ activePath }: { activePath: string }) {
+export default function TreeSidebar({
+  activePath,
+  hidden = false,
+}: {
+  activePath: string
+  hidden?: boolean
+}) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
    // Map value of null means "loading". Root (`''`) is fetched on mount.
   const [children, setChildren] = useState<Map<string, TreeEntry[] | null>>(new Map())
@@ -130,13 +136,14 @@ export default function TreeSidebar({ activePath }: { activePath: string }) {
   // run again on any re-render (react-router's <Link> wraps it in a new function
   // each time), so remember which path has been scrolled to; otherwise toggling
   // a folder would jump back to the active row. jsdom lacks scrollIntoView, so
-  // guard it.
+  // guard it. A hidden tree cannot scroll, so wait until it is shown: `hidden`
+  // changes the callback's identity, which makes React call it again.
   const scrolledPath = useRef<string | null>(null)
   const setActiveRef = useCallback((node: HTMLElement | null) => {
-    if (!node?.scrollIntoView || scrolledPath.current === activePath) return
+    if (hidden || !node?.scrollIntoView || scrolledPath.current === activePath) return
     scrolledPath.current = activePath
     node.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [activePath])
+  }, [activePath, hidden])
 
   const rootEntries = children.get('')
   const loadingRoot = rootEntries === null

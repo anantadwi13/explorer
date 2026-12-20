@@ -5,11 +5,15 @@ import SearchBox from './SearchBox'
 import SettingsMenu from './SettingsMenu'
 import BranchPicker from '../git/BranchPicker'
 import ChangesBadge from '../git/ChangesBadge'
+import { useSidebarHidden } from '../hooks/useSidebarHidden'
+import { SidebarIcon } from './icons'
 import './Toolbar.css'
 
 export default function Toolbar() {
   const location = useLocation()
-  const { search, setSearch, searchRef, isFileRoute } = useLayout()
+  const { search, setSearch, searchRef, isFileRoute, isDesktop } = useLayout()
+  const [sidebarHidden, setSidebarHidden] = useSidebarHidden()
+  const sidebarLabel = sidebarHidden ? 'Show sidebar' : 'Hide sidebar'
 
   const path = currentPath(location.pathname)
   // Search only shows on web-ui folder routes. On /git/* and file routes
@@ -20,6 +24,19 @@ export default function Toolbar() {
   return (
     <div className="toolbar">
       <div className="toolbar-controls">
+        {isDesktop && (
+          <button
+            type="button"
+            className="icon-btn sidebar-toggle"
+            onClick={() => setSidebarHidden(!sidebarHidden)}
+            aria-label={sidebarLabel}
+            aria-expanded={!sidebarHidden}
+            aria-controls="sidebar"
+            title={sidebarLabel}
+          >
+            <SidebarIcon />
+          </button>
+        )}
         <div className="toolbar-git">
           <BranchPicker />
           <ChangesBadge />
