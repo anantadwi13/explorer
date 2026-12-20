@@ -188,7 +188,9 @@
 .blame-chunk-body {
   font-family: var(--font-mono);
   font-size: 0.85rem;
-  line-height: 1.5;
+  /* A whole number of pixels: a fractional row height leaves hairlines across
+     the pinned gutter. */
+  line-height: 20px;
   padding: 0;
   /* overflow: clip (not hidden) so sticky .blame-gutter inside looks through
      this element to the .blame-view scroll container. overflow: hidden would
@@ -381,13 +383,18 @@
   }
 }
 
-/* Mobile layout: the gutter is the leftmost pinned cell. Cover any sliver
-   between it and the scroll edge (see DiffHunk.css). */
-@media (max-width: 767px) {
-  .blame-view.wrap-off .blame-gutter,
-  .blame-view.wrap-off .blame-chunk-lines::after {
-    box-shadow: -4px 0 0 var(--line-soft);
-  }
+/* Pinned cells can miss the scroll edge or each other and let scrolled code
+   show through, on phones and at fractional display scaling. Each paints
+   leftwards to cover that (see DiffHunk.css). */
+.blame-view.wrap-off .blame-gutter,
+.blame-view.wrap-off .blame-chunk-lines::after {
+  box-shadow: -4px 0 0 var(--line-soft);
+}
+.blame-view.wrap-off .blame-chunk-meta {
+  box-shadow: -3px 0 0 var(--bg-soft);
+}
+.blame-view.wrap-off .blame-chunk-uncommitted .blame-chunk-meta {
+  box-shadow: -3px 0 0 var(--blame-uncommitted-bg), -3px 0 0 var(--bg-soft);
 }
 
 .blame-gutter:hover {
@@ -400,4 +407,20 @@
 .blame-view .blame-line .blame-gutter.is-selected,
 .blame-view .blame-line .blame-line-text.is-selected {
   background: color-mix(in oklab, var(--accent) 18%, var(--bg-panel));
+}
+
+/* At fractional display scaling the rounded clip lets scrolled code bleed into
+   the first pixel inside the left border, above any pinned cell. Cover that
+   pixel from outside the scroll box. */
+.vw-text:has(> .blame-view.wrap-off) {
+  position: relative;
+}
+.vw-text:has(> .blame-view.wrap-off)::after {
+  content: '';
+  position: absolute;
+  inset: var(--radius-lg) auto var(--radius-lg) 1px;
+  width: 1px;
+  background: var(--bg-soft);
+  z-index: 3;
+  pointer-events: none;
 }

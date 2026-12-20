@@ -80,12 +80,28 @@
   flex: none;
   min-width: 0;
 }
+/* One border, drawn by the box that scrolls, as in the diff view. With the
+   border on a separate wrapper, scrolled code bleeds into the pixel between
+   the two at fractional display scaling. It also clips the gutter background
+   to the rounded corners. */
+.vw-text:has(> .code-block),
+.vw-text:has(> .blame-view) {
+  border: 0;
+}
+.vw-text > .code-block {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+}
+
 .code-block {
   margin: 0;
   padding: 0;
   font-family: var(--font-mono);
   font-size: 13px;
-  line-height: 1.6;
+  /* A whole number of pixels, also at 1.25x to 1.75x scaling: a fractional
+     row height leaves hairlines across the gutter. */
+  line-height: 20px;
   color: var(--fg);
 }
 .code-block.wrap-on {
@@ -99,6 +115,8 @@
   word-break: normal;
   overflow-wrap: normal;
   overflow-x: auto;
+  /* No rubber-band stretch at the ends: it distorts the pinned gutter. */
+  overscroll-behavior-x: none;
 }
 /* Each logical line is a CSS Grid row: [gutter | text]. The 3ch minimum on
    the gutter prevents collapse on short files; the text column uses
@@ -157,6 +175,13 @@
   position: sticky;
   left: 0;
   z-index: 1;
+  /* At fractional display scaling a pinned cell can miss the scroll edge and
+     let scrolled code show through. It paints leftwards to cover that; the
+     scroll container clips the rest (see DiffHunk.css). */
+  box-shadow: -3px 0 0 var(--line-soft);
+}
+.code-block.wrap-off .line-no.is-selected {
+  box-shadow: -3px 0 0 color-mix(in oklab, var(--accent) 18%, var(--bg-panel));
 }
 /* Top/bottom breathing room lives on the first/last cells so the gutter
    background (set on .line-no) fills the entire height of the panel —
