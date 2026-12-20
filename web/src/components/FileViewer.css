@@ -76,7 +76,8 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   display: block;
-  flex: 1;
+  /* End at the last line; `.vw` would otherwise stretch to the page bottom. */
+  flex: none;
   min-width: 0;
 }
 .code-block {
