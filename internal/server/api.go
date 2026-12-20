@@ -12,6 +12,7 @@ import (
 
 	gitpkg "github.com/anantadwi13/explorer/internal/server/git"
 	"github.com/anantadwi13/explorer/internal/server/mime"
+	"github.com/anantadwi13/explorer/internal/server/resolver"
 )
 
 // inlineSizeCap is the maximum file size (bytes) for inline markdown/text
@@ -27,6 +28,8 @@ type treeEntry struct {
 	Mtime *time.Time `json:"mtime,omitempty"`
 	Mime  *string    `json:"mime,omitempty"`
 	Kind  *string    `json:"kind,omitempty"`
+	// Symlink marks a followed link; Type and the rest describe its target.
+	Symlink bool `json:"symlink,omitempty"`
 }
 
 type treeResponse struct {
@@ -58,24 +61,31 @@ func (s *Server) handleTree(w http.ResponseWriter, r *http.Request) {
 		name := e.Name()
 		entryPath := filepath.Join(res.AbsPath, name)
 
-		// Resolve symlinks for each entry; drop if outside root.
+		// Resolve symlinks for each entry.
 		childRes, err := s.resolver.Resolve(filepath.Join(reqPath, name))
 		if err != nil {
-			continue // outside root or not accessible — drop
+			// A link out of the root is listed by name only: anything else
+			// would describe something outside. Other failures are dropped.
+			if e.Type()&os.ModeSymlink != 0 && resolver.IsResolveError(err, resolver.ErrOutsideRoot) {
+				files = append(files, treeEntry{Name: name, Type: "outside_link"})
+			}
+			continue
 		}
 
+		isLink := e.Type()&os.ModeSymlink != 0
 		if childRes.Info.IsDir() {
-			dirs = append(dirs, treeEntry{Name: name, Type: "dir"})
+			dirs = append(dirs, treeEntry{Name: name, Type: "dir", Symlink: isLink})
 		} else {
 			sz := childRes.Info.Size()
 			mt := childRes.Info.ModTime()
 			mimeType := mime.Detect(entryPath)
 			entry := treeEntry{
-				Name:  name,
-				Type:  "file",
-				Size:  &sz,
-				Mtime: &mt,
-				Mime:  &mimeType,
+				Name:    name,
+				Type:    "file",
+				Size:    &sz,
+				Mtime:   &mt,
+				Mime:    &mimeType,
+				Symlink: isLink,
 			}
 			if k := fileKind(mimeType); k != "" {
 				entry.Kind = &k

@@ -197,3 +197,23 @@ export function WrapIcon(props: IconProps) {
     </svg>
   )
 }
+
+export function PinIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
+      stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M9 4h6l-1 6 3 3H7l3-3-1-6z"/>
+      <path d="M12 13v7"/>
+    </svg>
+  )
+}
+
+export function LinkArrowIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+      stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/>
+      <path d="M14 4h6v6M20 4l-9 9"/>
+    </svg>
+  )
+}

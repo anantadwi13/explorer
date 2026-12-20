@@ -6,6 +6,10 @@ import { isUncommittedChunk } from '../api/types'
 import { lowlight } from '../components/syntax/grammars'
 import { extToLanguage } from '../components/syntax/grammars'
 import { formatRelative } from '../components/format'
+import Timestamp from '../components/Timestamp'
+import LineNumber from '../components/LineNumber'
+import { isSelected, type LineSelection } from '../components/lines'
+import { useLineSelection, type SelectLine } from '../hooks/useLineSelection'
 import type { Element, Root, Text } from 'hast'
 import './BlameView.css'
 
@@ -236,6 +240,9 @@ export default function BlameView({ path, pinnedRef, wrap = true }: Props) {
     }
   }, [path, resolvedRef])
 
+  // Scroll only once blame has landed: it changes the height of the chunks.
+  const { selection, selectLine, rootRef } = useLineSelection(blame !== null && content !== null)
+
   // Untracked / timeout / oversize errors short-circuit the whole view — even
   // if /raw/ succeeded, the blame surface is the wrong place to render the
   // bytes alone. Surface the empty-state with a History pivot instead.
@@ -271,7 +278,7 @@ export default function BlameView({ path, pinnedRef, wrap = true }: Props) {
   const showStatusBar = showDirtyPill || refetching
 
   return (
-    <div className={`blame-view ${wrap ? 'wrap-on' : 'wrap-off'}`}>
+    <div ref={rootRef} className={`blame-view ${wrap ? 'wrap-on' : 'wrap-off'}`}>
       {showStatusBar && (
         <div className="blame-dirty-banner" role="status" aria-live="polite">
           {showDirtyPill && (
@@ -297,6 +304,8 @@ export default function BlameView({ path, pinnedRef, wrap = true }: Props) {
             useHljs={useHljs}
             language={language}
             gutterDigits={gutterDigits}
+            selection={selection}
+            onSelectLine={selectLine}
           />
         ))}
       </div>
@@ -310,9 +319,11 @@ interface ChunkRowProps {
   useHljs: boolean
   language: string | null
   gutterDigits: number
+  selection: LineSelection | null
+  onSelectLine: SelectLine
 }
 
-function ChunkRow({ chunk, lines, useHljs, language, gutterDigits }: ChunkRowProps) {
+function ChunkRow({ chunk, lines, useHljs, language, gutterDigits, selection, onSelectLine }: ChunkRowProps) {
   const pending = isPendingChunk(chunk)
   const uncommitted = !pending && isUncommittedChunk(chunk)
   const startLine = chunk.start_line
@@ -349,8 +360,8 @@ function ChunkRow({ chunk, lines, useHljs, language, gutterDigits }: ChunkRowPro
             const content = useHljs && language ? highlightLine(text, language) : text || ' '
             return (
               <div key={i} className="blame-line">
-                <span className="blame-gutter" aria-hidden="true">{n}</span>
-                <span className={useHljs ? 'blame-line-text hljs' : 'blame-line-text'}>{content}</span>
+                <LineNumber line={n} className="blame-gutter" selection={selection} onSelect={onSelectLine} />
+                <span className={`blame-line-text${useHljs ? ' hljs' : ''}${isSelected(selection, n) ? ' is-selected' : ''}`}>{content}</span>
               </div>
             )
           })}
@@ -373,7 +384,9 @@ function CommittedMeta({ chunk }: { chunk: RenderChunk }) {
       <span className="blame-meta-sep blame-meta-break" aria-hidden="true">·</span>
       <span className="blame-meta-author">{c.author_name}</span>
       <span className="blame-meta-sep" aria-hidden="true">·</span>
-      <span className="blame-meta-time" title={c.author_time}>{formatRelative(c.author_time)}</span>
+      <span className="blame-meta-time">
+        <Timestamp iso={c.author_time}>{formatRelative(c.author_time)}</Timestamp>
+      </span>
     </div>
   )
 }

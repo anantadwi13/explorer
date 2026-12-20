@@ -1,9 +1,11 @@
 export interface TreeEntry {
   name: string
-  type: 'dir' | 'file'
+  // outside_link: a symlink leaving the served folder; only name and type are sent.
+  type: 'dir' | 'file' | 'outside_link'
   size?: number
   mtime?: string
   mime?: string
+  symlink?: boolean
   kind?: 'markdown' | 'text' | 'image' | ''
 }
 

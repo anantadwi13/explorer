@@ -23,6 +23,6 @@
 ## 5. Embed, verify, and refresh demo GIFs
 
 - [x] 5.1 Rebuild the embedded SPA bundle with `make web-commit` (or `make web` + `git add internal/server/ui/dist`) so `internal/server/ui/dist/` is in sync; verify the binary's embedded bundle contains the build.
-- [ ] 5.2 Regenerate `docs/desktop.gif` and `docs/mobile.gif` showing the deep-link reveal (record-demo-gif skill) and confirm both GIFs render the auto-expanded, highlighted tree.
+- [x] 5.2 Regenerate `docs/desktop.gif` and `docs/mobile.gif` showing the deep-link reveal (record-demo-gif skill) and confirm both GIFs render the auto-expanded, highlighted tree.
 - [x] 5.3 Manual end-to-end check: open `make run` against `./testdata`, open a deep `/view/<nested file>` link in a fresh tab, and confirm the tree auto-expands, highlights, and scrolls to the file on both desktop and mobile widths.
   Verified via headless Chromium in a Docker container (`mcr.microsoft.com/playwright:v1.45.0-jammy`, `--network=host`) against the live `:8080` server, using nested repo paths (`/view/web/src/components/TreeSidebar.tsx`, `/view/internal/server/resolver/resolver.go`) since `./testdata` is not deeply nested. 4/4 cases PASS: desktop reveals + highlights + in-viewport; mobile reveals but keeps the drawer closed. Screenshots in `/tmp/opencode/e2e-*.png`.

@@ -5,6 +5,7 @@ import type { GitCommitSummary } from '../../api/types'
 import { useGitInfo } from '../../git/GitInfoContext'
 import { useGitStatus } from '../../git/GitStatusContext'
 import { formatRelative } from '../../components/format'
+import Timestamp from '../../components/Timestamp'
 import './CommitsListPage.css'
 
 // CommitsListPage renders /api/git/commits as a list of commit cards with
@@ -121,7 +122,9 @@ export default function CommitsListPage() {
               <span className="commit-sep">•</span>
               <span className="commit-sha">{c.short_sha}</span>
               <span className="commit-sep">•</span>
-              <span className="commit-time" title={c.author_time}>{formatRelative(c.author_time)}</span>
+              <span className="commit-time">
+                <Timestamp iso={c.author_time}>{formatRelative(c.author_time)}</Timestamp>
+              </span>
             </div>
           </li>
         ))}

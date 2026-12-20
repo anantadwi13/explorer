@@ -20,6 +20,8 @@ interface Props {
   // every hunk's code-text column starts at the same horizontal offset in
   // the shared scroll container.
   gutterStyle?: CSSProperties
+  // `href` turns the header into a link to these lines in the file viewer.
+  href?: string | null
 }
 
 // DiffHunk renders one unified-diff hunk: a header row followed by the hunk's
@@ -30,14 +32,22 @@ interface Props {
 // This is an acknowledged approximation, matching how GitHub-style diffs
 // render. The marker is a SIBLING span outside the highlighted content so the
 // diff palette governs its colour, not the grammar.
-export default function DiffHunk({ hunk, language, wrap = true, gutterStyle: gutterStyleProp }: Props) {
+export default function DiffHunk({ hunk, language, wrap = true, gutterStyle: gutterStyleProp, href }: Props) {
   const headerText = `@@ -${hunk.old_start},${hunk.old_lines} +${hunk.new_start},${hunk.new_lines} @@${hunk.header ? ' ' + hunk.header : ''}`
   const useHljs = !!language && lowlight.registered(language)
   const lineNumbers = computeLineNumbers(hunk)
   const gutterStyle = gutterStyleProp ?? gutterWidthStyle(lineNumbers)
   return (
     <div className="diff-hunk" role="group" aria-label={headerText}>
-      <div className="diff-hunk-header"><span>{headerText}</span></div>
+      <div className="diff-hunk-header">
+        <span>
+          {href ? (
+            <a href={href} target="_blank" rel="noopener noreferrer">{headerText}</a>
+          ) : (
+            headerText
+          )}
+        </span>
+      </div>
       <pre className={`diff-hunk-body ${wrap ? 'wrap-on' : 'wrap-off'}`}>
         {/*
           The inner wrapper sizes to the longest line's intrinsic width when

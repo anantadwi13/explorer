@@ -25,5 +25,9 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	http.ServeFileFS(w, r, dist, "index.html")
+	// ServeFileFS redirects any URL ending in /index.html to its directory,
+	// which would lose a SPA route such as /view/<dir>/index.html.
+	fallback := r.Clone(r.Context())
+	fallback.URL.Path = "/"
+	http.ServeFileFS(w, fallback, dist, "index.html")
 }

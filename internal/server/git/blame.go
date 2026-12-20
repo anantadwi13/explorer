@@ -517,11 +517,7 @@ func runBlame(ctx context.Context, c *object.Commit, path string) (*gogit.BlameR
 // when we need a single answer — fine for v1 since blame is per-file anyway,
 // but documented so a future optimization can swap to per-path lookup.
 func (r *Repo) pathStatusBucket(path string) string {
-	wt, err := r.repo.Worktree()
-	if err != nil {
-		return "clean"
-	}
-	st, err := wt.Status()
+	st, err := r.worktreeStatus()
 	if err != nil {
 		return "clean"
 	}

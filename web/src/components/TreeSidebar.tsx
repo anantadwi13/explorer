@@ -4,6 +4,7 @@ import * as api from '../api/client'
 import type { TreeEntry } from '../api/types'
 import { useLayout } from './LayoutContext'
 import { CaretIcon, FolderIcon, FileIcon } from './icons'
+import { iconForFile, isLink } from './iconForFile'
 import './TreeSidebar.css'
 
 // Shared store for the lazy folder tree. The active path drives a reactive
@@ -177,12 +178,12 @@ function TreeEntryNode({ entry, parentPath, setActiveRef }: NodeProps) {
        <Link
        to={`/view/${entryPath}`}
        ref={isActive ? setActiveRef : undefined}
-       className={`tree-row${isActive ? ' is-active' : ''}`}
+       className={`tree-row${isActive ? ' is-active' : ''}${entry.type === 'outside_link' ? ' is-outside' : ''}`}
        role="treeitem"
        onClick={closeSidebar}
       >
        <span className="tree-caret tree-caret-empty" aria-hidden="true" />
-       <FileIcon />
+       {isLink(entry) ? iconForFile(entry) : <FileIcon />}
        <span className="tree-label">{entry.name}</span>
       </Link>
      </div>
@@ -226,7 +227,7 @@ function DirNode({ entry, entryPath, setActiveRef }: DirNodeProps) {
          >
           <CaretIcon />
          </button>
-       <FolderIcon />
+       {isLink(entry) ? iconForFile(entry) : <FolderIcon />}
        <span className="tree-label">{entry.name}</span>
       </Link>
       {open && (

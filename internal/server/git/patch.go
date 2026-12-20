@@ -261,6 +261,11 @@ func (r *Repo) loadUnstagedSides(path string) ([]byte, []byte, bool, error) {
 	}
 	toBlob := r.readWorktreeFile(wt, path)
 	if fromBlob == nil && toBlob == nil {
+		// A tracked file behind an outward link reads as deleted, like git.
+		// For any other path, say why nothing was read.
+		if err := r.checkParent(path); err != nil {
+			return nil, nil, false, err
+		}
 		return nil, nil, false, ErrNotFound
 	}
 	isBinary := (fromBlob != nil && fromBlob.isBinary) || (toBlob != nil && toBlob.isBinary)

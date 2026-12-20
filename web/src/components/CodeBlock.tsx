@@ -1,11 +1,16 @@
 import type { ReactNode } from 'react'
 import type { Root, Element, Text } from 'hast'
 import { lowlight } from './syntax/grammars'
+import LineNumber from './LineNumber'
+import { isSelected, type LineSelection } from './lines'
+import type { SelectLine } from '../hooks/useLineSelection'
 
 interface Props {
   code: string
   language: string | null
   wrap?: boolean
+  selection?: LineSelection | null
+  onSelectLine?: SelectLine
 }
 
 type HastNode = Root['children'][number]
@@ -49,7 +54,7 @@ function splitLines(code: string): string[] {
   return parts
 }
 
-export default function CodeBlock({ code, language, wrap = true }: Props) {
+export default function CodeBlock({ code, language, wrap = true, selection, onSelectLine }: Props) {
   const isRegistered = language !== null && lowlight.registered(language)
   const lines = splitLines(code)
 
@@ -65,8 +70,8 @@ export default function CodeBlock({ code, language, wrap = true }: Props) {
             : line || ' '
           return (
             <span key={i} className="code-line">
-              <span className="line-no" aria-hidden="true">{i + 1}</span>
-              <span className="line-text">{rendered}</span>
+              <LineNumber line={i + 1} className="line-no" selection={selection} onSelect={onSelectLine} />
+              <span className={isSelected(selection, i + 1) ? 'line-text is-selected' : 'line-text'}>{rendered}</span>
             </span>
           )
         })}

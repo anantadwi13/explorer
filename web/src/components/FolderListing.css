@@ -132,6 +132,12 @@
   text-overflow: ellipsis;
   font-weight: 500;
 }
+.row-note {
+  margin-left: 8px;
+  font-size: 11px;
+  color: var(--fg-faint);
+}
+
 .tile-meta {
   font-size: 11px;
   color: var(--fg-faint);

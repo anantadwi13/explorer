@@ -477,6 +477,69 @@ In the desktop tree sidebar, each folder row SHALL expose two distinct affordanc
 - **THEN** the URL changes to that folder's listing URL
 - **AND** the right-hand viewer renders the folder listing
 
+### Requirement: Tree highlights the active path
+
+In the desktop tree sidebar, when the SPA is at a file or folder URL `/view/<path>`, the tree SHALL reveal the active entry by auto-expanding every ancestor folder of `<path>` and highlighting the active entry itself. The active entry is the leaf at the end of `<path>` when `<path>` is a file, or the folder entry itself when `<path>` is a folder (trailing-slash form).
+
+The auto-expansion SHALL cause the tree to render and load each ancestor level of the active path's folder chain so that the active entry's row is actually present in the tree; ancestor folders that are not yet loaded SHALL be fetched on demand (one folder level per request, as today). The active entry's row SHALL use the tree's active-entry visual treatment (the existing `is-active` styles).
+
+After the active entry's row is rendered, the tree SHALL scroll the active entry into view within the sidebar tree container, so that a deep link brings the active entry to or near the top of the visible panel rather than leaving it off-screen.
+
+Auto-expansion SHALL be reactive across navigation within a session: navigating to a different `/view/<path>` SHALL expand the new path's ancestor chain **without** removing any folder the user has manually expanded, and SHALL expand the new path's ancestors even if a prior navigation (or a manual action) had collapsed one of them. A navigation to a deep link is an explicit "take me here" signal. The user MAY still collapse any ancestor manually; a subsequent navigation that requires that ancestor to be visible SHALL re-expand it. Manually expanded folders that are not on the active path SHALL NOT be collapsed by auto-expansion.
+
+On viewports below 800 CSS pixels, the tree SHALL perform the same auto-expansion, but the mobile drawer SHALL NOT open automatically as a result; the expansion is present when the user opens the drawer.
+
+The auto-expansion SHALL NOT alter the GitHub-style chevron-vs-name affordances: a chevron still toggles a folder inline without navigating, and a folder name still navigates to its listing URL.
+
+#### Scenario: Deep link reveals the file
+
+- **WHEN** the browser navigates directly to `/view/notes/2026/report.md`
+- AND `report.md` exists under `notes/2026/`
+- **THEN** the tree auto-expands `notes` and `notes/2026`
+- AND the `report.md` row is rendered and highlighted with the active-entry treatment
+- AND the tree scrolls so the `report.md` row is visible in the sidebar
+
+#### Scenario: Deep link reveals the folder
+
+- **WHEN** the browser navigates directly to `/view/notes/2026/`
+- **THEN** the tree auto-expands `notes`
+- AND the `2026` folder row is rendered and highlighted
+
+#### Scenario: Navigate between deep files preserves manual expansion
+
+- **WHEN** the user is at `/view/a/b/c.md` and the tree has `a/b` expanded to show `c.md`
+- AND the user manually expands a sibling folder `x` that is not on the active path
+- AND the user then navigates to `/view/a/b/d.md`
+- **THEN** `a/b` is expanded and `d.md` is highlighted and scrolled into view
+- AND the manually expanded `x` folder remains expanded
+
+#### Scenario: Navigation re-expands a previously collapsed ancestor
+
+- **WHEN** the user is at `/view/a/b/c.md` with `a/b` expanded
+- AND the user manually collapses `a`
+- AND the user then navigates to `/view/a/b/e.md`
+- **THEN** `a` and `a/b` are expanded again and `e.md` is highlighted
+
+#### Scenario: Mobile reveals without opening the drawer
+
+- **WHEN** the viewport width is below 800 px
+- AND the browser navigates directly to `/view/notes/2026/report.md`
+- **THEN** the tree has auto-expanded `notes/2026` with `report.md` highlighted
+- AND the mobile drawer remains closed
+
+#### Scenario: Auto-expand does not disturb chevron behavior
+
+- **WHEN** the tree has auto-expanded the active path's ancestors
+- AND the user clicks the chevron next to an expanded ancestor folder
+- **THEN** the folder collapses inline without changing the URL
+- AND the active leaf remains highlighted
+
+#### Scenario: Toggling folders keeps the scroll position
+
+- **WHEN** the active entry has already been scrolled into view
+- AND the user scrolls the sidebar away from it and expands or collapses a folder
+- **THEN** the tree does not scroll back to the active entry
+
 ### Requirement: Theme handling
 
 The SPA SHALL default to the user's system colour scheme via `prefers-color-scheme`. The SPA SHALL provide a manual theme toggle (light / dark / system) and a manual density toggle (compact / regular / comfy). Both selections SHALL persist in `localStorage` (`explorer.theme` and `explorer.density` respectively). On load, the SPA SHALL apply the persisted (or system-derived) theme and the persisted (or default) density before initial paint to avoid a flash of the wrong theme or row height.
@@ -744,7 +807,7 @@ The top/bottom breathing room of the code block SHALL be provided by padding on 
 
 When the active wrap preference is `off` (read from `localStorage["explorer.wrap"]` via the existing `useWrap` hook), the code area SHALL scroll horizontally inside the file-viewer code block, and the line-number gutter SHALL remain pinned to the left edge of the visible viewport (sticky-left) while the code text scrolls beneath it. The pinned gutter SHALL have an opaque background using `var(--line-soft)` so scrolled code text is not visible through it. The right border SHALL remain visible at the sticky left edge while the code cell scrolls.
 
-The line-number gutter SHALL be excluded from clipboard copies — a user selecting code (including with `Ctrl/Cmd+A`) SHALL receive only the source text, with no line numbers, when they copy and paste. The gutter SHALL also be marked `aria-hidden="true"` because the line content already conveys position to assistive technology.
+The line-number gutter SHALL be excluded from clipboard copies — a user selecting code (including with `Ctrl/Cmd+A`) SHALL receive only the source text, with no line numbers, when they copy and paste. Each number SHALL be a link for line selection (see "Line selection and permalinks"), labelled `Line <n>` and left out of the keyboard tab order.
 
 Syntax highlighting for the line-numbered file viewer SHALL be performed per logical line using the existing shared `lowlight` instance (`web/src/components/syntax/grammars.ts`). This is a known approximation: multi-line tokens such as block comments and template literals may re-tokenise on each continuation line. The same approximation is already used by the diff-hunk renderer (see `git-reader` capability) and is accepted as the rendering baseline.
 
@@ -813,4 +876,94 @@ Syntax highlighting for the line-numbered file viewer SHALL be performed per log
 - **THEN** each line of the comment is highlighted independently using the file's grammar
 - **AND** the resulting token colours on continuation lines may differ from the colours that would be produced by whole-file tokenisation
 - **AND** this re-tokenisation is the documented baseline (the same approach the diff renderer already uses)
+
+### Requirement: Timestamp tooltip
+
+Every date or relative time the SPA displays SHALL offer a tooltip containing the full timestamp. This covers the commits list, commit detail header, blame chunk metadata, per-file last-commit strip, folder listing modified column, and file viewer header. The visible label SHALL keep its existing form.
+
+The tooltip text SHALL be RFC 3339 with second precision in the browser's local timezone, as `YYYY-MM-DDTHH:MM:SS±HH:MM`. A zero offset SHALL be written `+00:00`.
+
+Except in folder listing rows, the tooltip SHALL open on mouse hover, on keyboard focus, and on touch tap. It SHALL close when the pointer leaves, focus moves away, the user taps elsewhere or on the label again, presses Escape, or scrolls. It SHALL be fully visible within the viewport and SHALL NOT be clipped by its container. At most one tooltip SHALL be open at a time.
+
+In a folder listing row, the tooltip SHALL open on mouse hover only. A tap or click on the date SHALL open the entry as it does elsewhere on the row, and the date SHALL NOT add a keyboard tab stop.
+
+Where no timestamp exists, the SPA SHALL show its existing placeholder with no tooltip.
+
+#### Scenario: Hover a relative time
+
+- **WHEN** the browser timezone is UTC+07:00 and the user hovers a commit time of `2026-09-19T10:36:20Z`
+- **THEN** a tooltip shows `2026-09-19T17:36:20+07:00`
+
+#### Scenario: Tap a time on a touch screen
+
+- **WHEN** the user taps a relative time in the commits list
+- **THEN** the tooltip with the full timestamp opens
+- **AND** tapping outside it closes it
+
+#### Scenario: Hover the date in a folder row
+
+- **WHEN** the user hovers the modified date of a file row with a mouse
+- **THEN** the tooltip shows the full timestamp
+
+#### Scenario: Tap or click the date in a folder row
+
+- **WHEN** the user taps or clicks the modified date of a file row
+- **THEN** the SPA navigates to that file and no tooltip stays open
+
+#### Scenario: Time inside a truncating container
+
+- **WHEN** the tooltip opens in the last-commit strip or a wrap-off blame view
+- **THEN** the whole timestamp is visible within the viewport
+
+#### Scenario: Directory row
+
+- **WHEN** a folder listing row is a directory
+- **THEN** its modified column shows `—` and no tooltip
+
+### Requirement: Line selection and permalinks
+
+Line numbers in the Code and Blame views SHALL be links. Activating one SHALL set the URL hash to `#L<n>`; shift-activating another SHALL set `#L<a>-L<b>` with `a < b`. The path and query SHALL be kept and no history entry added. Modified clicks (Ctrl, Cmd, middle button) SHALL keep their browser behaviour.
+
+Selected lines SHALL be highlighted. A range SHALL be accepted in either order, and lines past the end of the file SHALL be ignored. Opening a URL with a line hash SHALL scroll the first selected line into view when it is off screen; selecting by click SHALL NOT scroll. A line hash without `view=` SHALL open the Code tab. Switching between Code and Blame SHALL keep the selection.
+
+When the served root is a git repository, a line is selected, and the file exists at the target commit, the file header SHALL offer "Copy permalink". The copied URL SHALL pin `ref` to a full commit SHA: the commit the current `ref` resolves to, or HEAD without one. It SHALL keep the view and line hash. Without `ref`, when the file has staged or unstaged changes, the confirmation SHALL warn that the lines may differ.
+
+#### Scenario: Select a line and a range
+
+- **WHEN** the user clicks line 10 and then shift-clicks line 4
+- **THEN** the URL ends in `#L4-L10` and lines 4 to 10 are highlighted
+
+#### Scenario: Open a line link
+
+- **WHEN** the user opens `/view/main.go#L120`
+- **THEN** line 120 is scrolled into view and highlighted
+
+#### Scenario: Line link to a markdown file
+
+- **WHEN** the user opens `/view/README.md#L3`
+- **THEN** the Code tab is shown with line 3 highlighted
+
+#### Scenario: Copy a permalink
+
+- **WHEN** lines are selected on a clean tracked file and the user activates "Copy permalink"
+- **THEN** the clipboard holds the file URL with `ref=<full HEAD sha>` and the line hash
+
+#### Scenario: Local changes
+
+- **WHEN** the file has unstaged changes and the user copies a permalink
+- **THEN** the confirmation says the lines may differ
+
+#### Scenario: Untracked file
+
+- **WHEN** a line of an untracked file is selected
+- **THEN** no "Copy permalink" action is offered
+
+### Requirement: Links leaving the served folder
+
+The folder view and sidebar SHALL show symlinks, followed or outward, with a link icon; a followed linked folder keeps its expand control. `outside_link` entries SHALL also carry a text or accessible label saying they point outside the served folder, be greyed in the sidebar, and have no size, time, preview or expand control. Opening one SHALL show an "Access Denied" message explaining that the path leads outside the served folder. The target SHALL NOT be shown.
+
+#### Scenario: Open an outward link
+
+- **WHEN** the user selects such an entry
+- **THEN** the page shows "Access Denied" and "This path leads outside the served folder, so it can't be opened."
 
