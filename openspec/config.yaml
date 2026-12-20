@@ -27,7 +27,7 @@ context: |
   Build:
   - `make build` runs `cd web && npm ci && npm run build` then `go build`
   - `make test` runs `go test ./cmd/... ./internal/...` (excludes web/node_modules)
-  - Dockerfile: node:lts-alpine → golang:1.24-alpine → gcr.io/distroless/static-debian12:nonroot
+  - Dockerfile: node:lts-alpine → golang:1.27-alpine → gcr.io/distroless/static-debian12:nonroot
 
   Security boundary:
   - Served root is resolved once at startup via filepath.EvalSymlinks + filepath.Abs

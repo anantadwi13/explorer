@@ -149,13 +149,13 @@ The `--version` (and `-v`) flag SHALL print exactly one line to stdout in the fo
 
 #### Scenario: Invoke via `go run` from the module path
 
-- **WHEN** the user has a Go 1.24+ toolchain and runs `go run github.com/anantadwi13/explorer/cmd/explorer@latest /some/dir`
+- **WHEN** the user has a Go 1.27+ toolchain and runs `go run github.com/anantadwi13/explorer/cmd/explorer@latest /some/dir`
 - **THEN** the Go toolchain fetches the module, compiles the binary, and executes it with `/some/dir` as the served root
 - **AND** the running server behaves identically to the `./explorer /some/dir` invocation, including binding defaults, the playground banner as the first line of stdout, the startup banner, and SPA assets served at `/`
 
 #### Scenario: Install via `go install` from the module path
 
-- **WHEN** the user has a Go 1.24+ toolchain and runs `go install github.com/anantadwi13/explorer/cmd/explorer@latest`
+- **WHEN** the user has a Go 1.27+ toolchain and runs `go install github.com/anantadwi13/explorer/cmd/explorer@latest`
 - **THEN** the Go toolchain produces an `explorer` binary in `$GOBIN` (or `$GOPATH/bin`)
 - **AND** running that binary against any readable directory serves the SPA and JSON API exactly as the `make build` output would, and prints the playground banner as the first line of stdout
 

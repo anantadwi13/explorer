@@ -18,5 +18,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     globals: true,
+    // Cap parallel jsdom workers: on many-core hosts the default (one per CPU)
+    // oversubscribes and starves tests into 5s timeouts.
+    maxWorkers: 4,
   },
 })

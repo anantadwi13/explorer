@@ -7,7 +7,7 @@ COPY web/ ./
 RUN npm run build
 
 # Stage 2: Build the Go binary
-FROM golang:1.24-alpine AS go-build
+FROM golang:1.27-alpine AS go-build
 WORKDIR /app
 COPY go.mod ./
 COPY . .

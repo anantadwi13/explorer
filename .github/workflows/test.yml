@@ -24,7 +24,7 @@ jobs:
           go-version-file: go.mod
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
       - name: go test
         run: make test
       - name: SPA lint and unit tests
@@ -47,7 +47,7 @@ jobs:
           go-version-file: go.mod
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
       - name: build binary and fixture
         run: make build sample-repo
       - name: install Playwright

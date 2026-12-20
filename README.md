@@ -104,7 +104,7 @@ This applies to both the bare binary and the binary extracted from the archive.
 
 ### With Go (recommended for users with a Go toolchain)
 
-Requires Go 1.24+.
+Requires Go 1.27+.
 
 ```bash
 go install github.com/anantadwi13/explorer/cmd/explorer@latest
@@ -120,7 +120,7 @@ go run github.com/anantadwi13/explorer/cmd/explorer@latest <dir>
 
 ### From source (for contributors)
 
-Requires Go 1.24+ and Node 18+.
+Requires Go 1.27+ and Node 22+.
 
 ```bash
 git clone https://github.com/anantadwi13/explorer.git
