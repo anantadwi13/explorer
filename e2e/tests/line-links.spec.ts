@@ -30,6 +30,16 @@ test('an untracked file has no permalink', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Copy permalink' })).toHaveCount(0)
 })
 
+test('a hunk header opens the lines at that commit in a new tab', async ({ page }) => {
+  await page.goto('/git/commits')
+  await page.locator('a.commit-subject').first().click()
+  const header = page.locator('.diff-hunk-header a').first()
+  await expect(header).toBeVisible()
+  const [opened] = await Promise.all([page.waitForEvent('popup'), header.click()])
+  await expect(opened).toHaveURL(/view=code&ref=[0-9a-f]{40}.*#L\d+/)
+  await expect(opened.locator('.line-text.is-selected').first()).toBeInViewport()
+})
+
 test('opening a line link scrolls to it', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 200 })
   for (const view of ['code', 'blame']) {

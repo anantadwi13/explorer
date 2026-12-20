@@ -25,6 +25,15 @@
   border-bottom: 1px solid var(--line);
 }
 
+.diff-hunk-header a {
+  color: inherit;
+}
+
+.diff-hunk-header a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 .diff-hunk-body {
   margin: 0;
   padding: 0;

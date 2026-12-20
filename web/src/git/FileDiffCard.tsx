@@ -5,6 +5,7 @@ import type { GitFileHeader, GitHunk, GitPatch, GitPatchSource } from '../api/ty
 import { formatSize } from '../components/format'
 import { extToLanguage, lowlight } from '../components/syntax/grammars'
 import DiffHunk from './DiffHunk'
+import { hunkLink } from './hunkLink'
 import './FileDiffCard.css'
 
 // viewLinkFor computes the file-viewer href for one diff entry. Returns null
@@ -141,7 +142,7 @@ export default function FileDiffCard({ file, source, sha, autoExpand = false, wr
       {expanded && (
         <div className={`filediff-body${wrap ? '' : ' wrap-off'}`}>
           {error && <div className="filediff-error">Error: {error}</div>}
-          {!error && hunks.map((h, i) => <DiffHunk key={i} hunk={h} language={extToLanguage(path)} wrap={wrap} gutterStyle={gutterStyle} />)}
+          {!error && hunks.map((h, i) => <DiffHunk key={i} hunk={h} href={hunkLink(file, h, source, sha)} language={extToLanguage(path)} wrap={wrap} gutterStyle={gutterStyle} />)}
           {patch?.more_available && (
             <button
               className="filediff-pager"
