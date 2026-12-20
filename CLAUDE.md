@@ -43,11 +43,15 @@ The React SPA builds to `internal/server/ui/dist/` (configured in `web/vite.conf
 
 Errors are typed (`not_found`, `permission_denied`, `outside_root`, `not_regular`, `too_large`, `not_utf8`, `internal_error`) and serialized via `internal/server/errors.go` as `{error, message}` JSON with mapped HTTP status codes. The TS `ApiError` union in `web/src/api/types.ts` mirrors this exactly — keep both sides in sync.
 
+### Access control is a gate in front of the whole mux
+
+`Server.ServeHTTP` (`internal/server/server.go`) runs before the mux: `/raw/` hardening headers, then the `Origin`-vs-`Host` check (non-`GET`/`HEAD`/`OPTIONS` only, always on, → `forbidden_origin`), then — only when `EXPLORER_PASSWORD` is non-empty — a session check for every path under `/api/` (including unknown ones) and `/raw/`, except `POST /api/login`. Static SPA routes stay public. A new `/api/…` route is protected automatically; keep it that way instead of wrapping handlers. Sessions, the constant-time compare and the 1 s failed-login lane live in `internal/server/auth`. The SPA handles `unauthorized` once, in `web/src/api/session.ts` (`rawFetch`), and `/login` sits outside `GitInfoProvider` so git info is re-fetched after login. Contract: `openspec/specs/access-control/spec.md`.
+
 ### Three endpoint shapes, three roles
 
 - `GET /api/tree?path=<rel>` — JSON listing of a single folder level. Lazy: no recursion. Sort is dirs-first, then case-insensitive name. Hidden files (`.foo`) are included.
 - `GET /api/meta?path=<rel>` — JSON metadata only (`size`, `mtime`, `mime`, `kind`) for previewable files; never returns content. Cap is `inlineSizeCap = 5 * 1024 * 1024` (named constant in `internal/server/api.go`); enforcement is client-side. The SPA loads markdown/text/image bytes via `/raw/`. Directories return `not_regular`.
-- `GET /raw/<path>` — streams bytes with `Content-Type` from MIME detection; **never** sets `Content-Disposition` (the SPA's `<a download>` handles save-vs-display).
+- `GET /raw/<path>` — streams bytes with `Content-Type` from MIME detection; every response (errors too) carries `Content-Security-Policy: sandbox` + `X-Content-Type-Options: nosniff`, and script-capable types (`text/html`, `application/xhtml+xml`, `image/svg+xml`, `text/xml`, `application/xml`) get `Content-Disposition: attachment; filename*=UTF-8''…`; every other type has no `Content-Disposition` (the SPA's `<a download>` handles save-vs-display). Don't remove these headers — they are what stops a served HTML/SVG file from running as the logged-in user.
 
 The SPA's `/view/<path>/` (folder, trailing slash) vs `/view/<path>` (file, no slash) convention is reconciled in `web/src/pages/ViewPage.tsx`: it calls `/api/tree` first; if the server says `not_regular`, falls back to `FileViewer`.
 
@@ -71,8 +75,9 @@ The SPA's `/view/<path>/` (folder, trailing slash) vs `/view/<path>` (file, no s
 
 ### Spec source of truth
 
-The `openspec/` directory holds spec-driven-development artifacts. Behavior contracts are split across four capabilities — treat each file as the canonical contract for its area when changing server or SPA behavior:
+The `openspec/` directory holds spec-driven-development artifacts. Behavior contracts are split across these capabilities — treat each file as the canonical contract for its area when changing server or SPA behavior:
 
+- `openspec/specs/access-control/spec.md` — optional `EXPLORER_PASSWORD`, `POST /api/login`, sessions, failed-login slow-down, the gate, the `Origin` check.
 - `openspec/specs/cli/spec.md` — CLI flag parsing, playground banner, non-loopback warning, `--version`/`-v`, graceful shutdown, embedded SPA assets contract.
 - `openspec/specs/http-api/spec.md` — `/api/tree`, `/api/meta`, `/raw/*`, server-side MIME classification, `{error, message}` error envelope.
 - `openspec/specs/path-resolver/spec.md` — path-traversal containment, symlink rules, the security boundary. Referenced by both `http-api` and `git-reader`.

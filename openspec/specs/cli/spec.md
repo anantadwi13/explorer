@@ -3,22 +3,28 @@
 ## Purpose
 
 The `explorer` binary's command-line surface and startup lifecycle: positional and flag parsing, the playground banner and non-loopback warning printed on stdout, the `--help` footer and `--version` (alias `-v`) format, graceful shutdown on SIGINT/SIGTERM, and the published-module contract that lets `go install`/`go run` produce a working binary without Node.js. The runtime behaviour of the served endpoints lives in `http-api` and `web-ui`; this capability covers everything from process start through "the server is accepting requests."
-
 ## Requirements
-
 ### Requirement: CLI invocation and flags
 
 The `explorer` binary SHALL accept a single positional argument naming the directory to serve (the "served root") and SHALL accept optional flags `--port`, `--host`, and `--version` (alias `-v`). The default `--port` SHALL be `8080`. The default `--host` SHALL be `127.0.0.1`. Invocation without a directory argument or with a path that is not an existing readable directory SHALL fail with a non-zero exit code and a message on stderr, **except** when `--version` (or `-v`) is supplied — in that case the binary SHALL print the version line and exit 0 before validating the directory argument.
 
 The same invocation contract SHALL apply when the binary is executed via the Go toolchain using the module path `github.com/anantadwi13/explorer/cmd/explorer`, including `go run github.com/anantadwi13/explorer/cmd/explorer@latest <dir> [flags...]` and the binary produced by `go install github.com/anantadwi13/explorer/cmd/explorer@latest`.
 
-The binary SHALL print, as the first line of stdout on every successful startup (regardless of `--host` value), the exact playground banner line:
+The binary SHALL print, as the first line of stdout on every successful startup (regardless of `--host` value), the exact playground banner line. Without a password (see the `access-control` capability) it is:
 
 ```
 explorer (playground build — no auth, no audit; do not expose publicly)
 ```
 
-When the existing non-loopback warning is emitted (because `--host` is not `127.0.0.1`, `::1`, or `localhost`), the playground banner SHALL appear strictly before the non-loopback warning. The non-loopback warning text and position relative to the served-root and URL lines SHALL NOT change.
+and with a password it is:
+
+```
+explorer (playground build — password login, no audit; do not expose publicly)
+```
+
+When the existing non-loopback warning is emitted (because `--host` is not `127.0.0.1`, `::1`, or `localhost`), the playground banner SHALL appear strictly before the non-loopback warning. Without a password, the non-loopback warning text and its position relative to the served-root and URL lines SHALL NOT change. With a password, the warning SHALL keep its position and its text SHALL end with `anyone on this network can reach the login page.` instead of `anyone on this network can read these files.`
+
+With a password, the startup output SHALL also print, after the URL line and before any non-loopback warning, the line `  🔒 password required (EXPLORER_PASSWORD)` followed by the line `  ⚠ the password is sent over plain HTTP — fine on a trusted network, not on public Wi-Fi.` The password itself SHALL NOT be printed. Without a password, the startup output SHALL be identical to the output before this requirement changed.
 
 The `--help` (and any usage-error) output SHALL include, immediately after the `Usage:` line and before the flag defaults, the exact two-line footer (each line indented with two leading spaces):
 
@@ -26,6 +32,8 @@ The `--help` (and any usage-error) output SHALL include, immediately after the `
   Playground tool — no auth, no security audit. Bind to loopback
   unless you trust your network.
 ```
+
+After the flag defaults, the `--help` (and any usage-error) output SHALL include an `Environment:` section that names `EXPLORER_PASSWORD` and states that setting it requires a login for every file and API request; an empty value counts as unset.
 
 The `--version` (and `-v`) flag SHALL print exactly one line to stdout in the form `<version> (commit <commit>, built <buildDate>)` and SHALL exit with status 0. The values of `<version>`, `<commit>`, and `<buildDate>` are injected at link time by the release pipeline (see the `release-distribution` capability); locally-built binaries print the literal default `dev (commit unknown, built unknown)`. The `--version` flag SHALL NOT print the playground banner, the non-loopback warning, or any other line. When `--version` is combined with any other flag or positional argument, those other inputs SHALL be ignored and the version line SHALL be printed regardless.
 
@@ -52,6 +60,25 @@ The `--version` (and `-v`) flag SHALL print exactly one line to stdout in the fo
 - **AND** the startup banner prints the URL `http://0.0.0.0:8080`
 - **AND** the startup banner prints a warning that the host is not loopback and the served files are readable on the network
 - **AND** the playground banner appears strictly before the non-loopback warning
+
+#### Scenario: Startup with a password
+
+- **WHEN** the user runs `EXPLORER_PASSWORD=s3cret-long-phrase explorer /some/dir`
+- **THEN** the first line of stdout is exactly `explorer (playground build — password login, no audit; do not expose publicly)`
+- **AND** stdout contains `🔒 password required (EXPLORER_PASSWORD)` and the plain-HTTP warning after the URL line
+- **AND** stdout does not contain `s3cret-long-phrase`
+
+#### Scenario: Startup with a password on a non-loopback host
+
+- **WHEN** the user runs `EXPLORER_PASSWORD=s3cret-long-phrase explorer /some/dir --host 0.0.0.0`
+- **THEN** the non-loopback warning ends with `anyone on this network can reach the login page.`
+- **AND** it appears after the plain-HTTP warning
+
+#### Scenario: Help documents the password variable
+
+- **WHEN** the user runs `explorer --help`
+- **THEN** the output contains an `Environment:` section after the flag defaults
+- **AND** that section names `EXPLORER_PASSWORD`
 
 #### Scenario: Missing directory argument
 
@@ -153,3 +180,4 @@ The compiled Single-Page Application assets that the Go binary serves SHALL be p
 
 - **WHEN** a contributor modifies files under `web/src/` and commits without regenerating `internal/server/ui/dist/`
 - **THEN** the project provides a documented mechanism (a Make target, pre-commit hook guidance, or CI check) by which the staleness of `internal/server/ui/dist/` relative to `web/src/` can be detected before merge
+

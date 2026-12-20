@@ -11,6 +11,7 @@ import type {
   MetaResponse,
   TreeResponse,
 } from './types'
+import { rawFetch } from './session'
 
 // Inline preview cap mirrors `inlineSizeCap` in internal/server/api.go and
 // the `Inline render size cap falls through to non-previewable` requirement
@@ -18,10 +19,33 @@ import type {
 // show the "too large" placeholder without a /raw/ fetch.
 export const INLINE_CAP = 5 * 1024 * 1024
 
+// login sends the password; on success the server sets the session cookie.
+// A wrong password is an `unauthorized` result and does NOT redirect.
+export async function login(password: string): Promise<ApiResult<null>> {
+  let resp: Response
+  try {
+    resp = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    })
+  } catch (e) {
+    return { ok: false, status: 0, error: { error: 'internal_error', message: String(e) } }
+  }
+  if (resp.ok) return { ok: true, data: null }
+  let error
+  try {
+    error = await resp.json()
+  } catch {
+    error = { error: 'internal_error', message: resp.statusText }
+  }
+  return { ok: false, status: resp.status, error }
+}
+
 async function apiGet<T>(url: string): Promise<ApiResult<T>> {
   let resp: Response
   try {
-    resp = await fetch(url)
+    resp = await rawFetch(url)
   } catch (e) {
     return {
       ok: false,

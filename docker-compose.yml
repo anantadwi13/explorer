@@ -9,4 +9,8 @@ services:
     # With the default loopback address, the server only listens on the container's
     # internal loopback interface, so Docker's port mapping cannot reach it — the
     # host gets "connection refused" with no obvious cause.
+    # Optional: require a password before any file is served. Prefer an env file or
+    # your orchestrator's secrets over writing it here; the connection is plain HTTP.
+    # environment:
+    #   EXPLORER_PASSWORD: "change-me-to-a-long-passphrase"
     command: ["/data", "--host", "0.0.0.0", "--port", "8080"]

@@ -65,8 +65,16 @@ func (s *syncBuffer) String() string {
 // times out), sends SIGINT for graceful shutdown, waits, and returns stdout/stderr.
 func runServerUntilURL(t *testing.T, args ...string) (stdout, stderr string) {
 	t.Helper()
+	return runServerUntilURLEnv(t, nil, args...)
+}
+
+// runServerUntilURLEnv is runServerUntilURL with extra environment entries.
+// EXPLORER_PASSWORD is always cleared first so the caller's shell cannot leak in.
+func runServerUntilURLEnv(t *testing.T, env []string, args ...string) (stdout, stderr string) {
+	t.Helper()
 	bin := buildTestBinary(t)
 	cmd := exec.Command(bin, args...)
+	cmd.Env = append(envWithout(passwordEnv), env...)
 	var sout, serr syncBuffer
 	cmd.Stdout = &sout
 	cmd.Stderr = &serr
@@ -291,5 +299,85 @@ func TestVersionLdflagsInjection(t *testing.T) {
 	want := "v9.9.9-test (commit deadbee, built 2026-05-15)\n"
 	if got := sout.String(); got != want {
 		t.Errorf("ldflags-injected stdout = %q, want %q", got, want)
+	}
+}
+
+func envWithout(key string) []string {
+	var out []string
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, key+"=") {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
+const passwordBanner = "explorer (playground build — password login, no audit; do not expose publicly)"
+const secret = "s3cret-long-phrase"
+
+func TestStartupWithoutPasswordIsUnchanged(t *testing.T) {
+	// Even with the variable set in the parent shell, runServerUntilURL clears it.
+	stdout, _ := runServerUntilURL(t, t.TempDir(), "--port", "0")
+	if strings.Contains(stdout, "password") || strings.Contains(stdout, "🔒") {
+		t.Errorf("no-password output mentions a password:\n%s", stdout)
+	}
+	lines := strings.Split(strings.TrimRight(stdout, "\n"), "\n")
+	if len(lines) != 3 || lines[0] != playgroundBanner {
+		t.Errorf("unexpected startup output:\n%s", stdout)
+	}
+}
+
+func TestStartupWithEmptyPasswordCountsAsUnset(t *testing.T) {
+	stdout, _ := runServerUntilURLEnv(t, []string{passwordEnv + "="}, t.TempDir(), "--port", "0")
+	if got := firstLine(stdout); got != playgroundBanner {
+		t.Errorf("first line = %q, want no-password banner\n%s", got, stdout)
+	}
+	if strings.Contains(stdout, "🔒") {
+		t.Errorf("empty password must not print the lock line:\n%s", stdout)
+	}
+}
+
+func TestStartupWithPassword(t *testing.T) {
+	stdout, stderr := runServerUntilURLEnv(t, []string{passwordEnv + "=" + secret}, t.TempDir(), "--port", "0")
+	if got := firstLine(stdout); got != passwordBanner {
+		t.Fatalf("first line = %q, want %q", got, passwordBanner)
+	}
+	urlIdx := strings.Index(stdout, "→ http://")
+	lockIdx := strings.Index(stdout, "  🔒 password required (EXPLORER_PASSWORD)\n")
+	httpIdx := strings.Index(stdout, "  ⚠ the password is sent over plain HTTP — fine on a trusted network, not on public Wi-Fi.\n")
+	if urlIdx < 0 || lockIdx < urlIdx || httpIdx < lockIdx {
+		t.Errorf("expected URL line, lock line, plain-HTTP warning in order:\n%s", stdout)
+	}
+	if strings.Contains(stdout, secret) || strings.Contains(stderr, secret) {
+		t.Errorf("password must never be printed:\n%s\n%s", stdout, stderr)
+	}
+	if strings.Contains(stdout, "host is not loopback") {
+		t.Errorf("no non-loopback warning on loopback host:\n%s", stdout)
+	}
+}
+
+func TestStartupWithPasswordNonLoopback(t *testing.T) {
+	stdout, _ := runServerUntilURLEnv(t, []string{passwordEnv + "=" + secret}, t.TempDir(), "--host", "0.0.0.0", "--port", "0")
+	const warn = "  ⚠ host is not loopback — anyone on this network can reach the login page.\n"
+	warnIdx := strings.Index(stdout, warn)
+	httpIdx := strings.Index(stdout, "the password is sent over plain HTTP")
+	if warnIdx < 0 || httpIdx < 0 || warnIdx < httpIdx {
+		t.Errorf("expected plain-HTTP warning then login-page warning:\n%s", stdout)
+	}
+	if strings.Contains(stdout, "read these files") {
+		t.Errorf("old wording must not appear with a password:\n%s", stdout)
+	}
+}
+
+func TestHelpDocumentsPasswordVariable(t *testing.T) {
+	_, _, stderr := runOnce(t, "--help")
+	envIdx := strings.Index(stderr, "Environment:")
+	portIdx := strings.Index(stderr, "-port")
+	if envIdx < 0 || portIdx < 0 || envIdx < portIdx {
+		t.Fatalf("expected Environment: section after the flag defaults:\n%s", stderr)
+	}
+	section := stderr[envIdx:]
+	if !strings.Contains(section, "EXPLORER_PASSWORD") || !strings.Contains(section, "empty") {
+		t.Errorf("Environment section should name EXPLORER_PASSWORD and the empty rule:\n%s", section)
 	}
 }

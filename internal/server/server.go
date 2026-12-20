@@ -2,7 +2,11 @@ package server
 
 import (
 	"net/http"
+	"path"
+	"strings"
+	"time"
 
+	"github.com/anantadwi13/explorer/internal/server/auth"
 	"github.com/anantadwi13/explorer/internal/server/resolver"
 )
 
@@ -11,16 +15,114 @@ type Server struct {
 	root     string
 	resolver *resolver.Resolver
 	mux      *http.ServeMux
+	auth     *auth.Auth // nil when no password is configured
 }
 
-// New creates a Server that serves the directory at root.
-func New(root string) *Server {
+type config struct {
+	password  string
+	failDelay time.Duration
+	hasDelay  bool
+	clock     func() time.Time
+}
+
+// Option configures a Server.
+type Option func(*config)
+
+// WithPassword turns on login. An empty password means no login.
+func WithPassword(password string) Option {
+	return func(c *config) { c.password = password }
+}
+
+// WithFailDelay overrides the one-second delay on a failed login (for tests).
+func WithFailDelay(d time.Duration) Option {
+	return func(c *config) { c.failDelay, c.hasDelay = d, true }
+}
+
+// WithClock overrides the clock used for session expiry (for tests).
+func WithClock(now func() time.Time) Option {
+	return func(c *config) { c.clock = now }
+}
+
+// New creates a Server that serves the directory at root. Without options
+// it has no login.
+func New(root string, opts ...Option) *Server {
+	var cfg config
+	for _, o := range opts {
+		o(&cfg)
+	}
 	s := &Server{root: root}
+	if cfg.password != "" {
+		var aopts []auth.Option
+		if cfg.hasDelay {
+			aopts = append(aopts, auth.WithFailDelay(cfg.failDelay))
+		}
+		if cfg.clock != nil {
+			aopts = append(aopts, auth.WithClock(cfg.clock))
+		}
+		s.auth = auth.New(cfg.password, aopts...)
+	}
 	s.mux = http.NewServeMux()
 	s.registerRoutes()
 	return s
 }
 
+// ServeHTTP is the gate in front of the whole mux: /raw/ hardening headers,
+// the Origin check, then the session check for gated paths.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	p := path.Clean("/" + r.URL.Path)
+	if isRawPath(p) || isRawPath(r.URL.Path) {
+		setRawSecurityHeaders(w)
+	}
+
+	if !originAllowed(r) {
+		writeError(w, errKindForbiddenOrigin, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+
+	if s.auth != nil && (isGatedPath(p) || isGatedPath(r.URL.Path)) && !isLoginRequest(r) {
+		c, err := r.Cookie(auth.CookieName)
+		if err != nil || !s.auth.Valid(c.Value) {
+			writeError(w, errKindUnauthorized, "login required", http.StatusUnauthorized)
+			return
+		}
+	}
+
 	s.mux.ServeHTTP(w, r)
+}
+
+func isRawPath(p string) bool {
+	return p == "/raw" || strings.HasPrefix(p, "/raw/")
+}
+
+func isGatedPath(p string) bool {
+	return p == "/api" || strings.HasPrefix(p, "/api/") || isRawPath(p)
+}
+
+func isLoginRequest(r *http.Request) bool {
+	return r.Method == http.MethodPost && r.URL.Path == "/api/login"
+}
+
+// originAllowed implements the cross-origin write refusal: for methods other
+// than GET/HEAD/OPTIONS, a present Origin must name the request's Host.
+func originAllowed(r *http.Request) bool {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return true
+	}
+	vals, present := r.Header["Origin"]
+	if !present {
+		return true
+	}
+	origin := ""
+	if len(vals) == 1 {
+		origin = strings.TrimSpace(vals[0])
+	}
+	if origin == "" || origin == "null" {
+		return false
+	}
+	u, err := parseOriginHost(origin)
+	if err != nil || u == "" {
+		return false
+	}
+	return strings.EqualFold(u, r.Host)
 }

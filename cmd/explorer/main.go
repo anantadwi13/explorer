@@ -14,7 +14,12 @@ import (
 	"github.com/anantadwi13/explorer/internal/server"
 )
 
-const playgroundBanner = "explorer (playground build — no auth, no audit; do not expose publicly)"
+const (
+	playgroundBanner         = "explorer (playground build — no auth, no audit; do not expose publicly)"
+	playgroundBannerPassword = "explorer (playground build — password login, no audit; do not expose publicly)"
+
+	passwordEnv = "EXPLORER_PASSWORD"
+)
 
 // Overridden at link time by the release pipeline via -ldflags "-X main.<name>=...".
 var (
@@ -30,6 +35,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "  Playground tool — no auth, no security audit. Bind to loopback")
 		fmt.Fprintln(os.Stderr, "  unless you trust your network.")
 		fs.PrintDefaults()
+		fmt.Fprintln(os.Stderr, "")
+		fmt.Fprintln(os.Stderr, "Environment:")
+		fmt.Fprintln(os.Stderr, "  "+passwordEnv+"  Require this password to log in before any file or API request")
+		fmt.Fprintln(os.Stderr, "                      is served. An empty value counts as unset (no login).")
 	}
 
 	port := fs.Int("port", 8080, "TCP port to listen on")
@@ -95,21 +104,38 @@ func main() {
 	addr := fmt.Sprintf("%s:%d", *host, *port)
 	url := fmt.Sprintf("http://%s:%d", *host, *port)
 
-	fmt.Println(playgroundBanner)
+	// Handle signals from here on, so an interrupt during startup output
+	// still shuts down gracefully.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	password := os.Getenv(passwordEnv)
+	hasPassword := password != ""
+
+	if hasPassword {
+		fmt.Println(playgroundBannerPassword)
+	} else {
+		fmt.Println(playgroundBanner)
+	}
 	fmt.Printf("explorer serving %s\n", absRoot)
 	fmt.Printf("  → %s\n", url)
+	if hasPassword {
+		fmt.Printf("  🔒 password required (%s)\n", passwordEnv)
+		fmt.Printf("  ⚠ the password is sent over plain HTTP — fine on a trusted network, not on public Wi-Fi.\n")
+	}
 	if !isLoopback(*host) {
-		fmt.Printf("  ⚠ host is not loopback — anyone on this network can read these files.\n")
+		if hasPassword {
+			fmt.Printf("  ⚠ host is not loopback — anyone on this network can reach the login page.\n")
+		} else {
+			fmt.Printf("  ⚠ host is not loopback — anyone on this network can read these files.\n")
+		}
 	}
 
-	srv := server.New(absRoot)
+	srv := server.New(absRoot, server.WithPassword(password))
 	httpServer := &http.Server{
 		Addr:    addr,
 		Handler: srv,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	go func() {
 		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {

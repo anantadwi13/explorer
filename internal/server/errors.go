@@ -16,10 +16,14 @@ const (
 	errKindTooLarge = "too_large"
 
 	// git-reader additions.
-	errKindNotARepo      = "not_a_repo"
-	errKindUnknownRef    = "unknown_ref"
-	errKindBadRequest    = "bad_request"
-	errKindBlameTimeout  = "blame_timeout"
+	errKindNotARepo     = "not_a_repo"
+	errKindUnknownRef   = "unknown_ref"
+	errKindBadRequest   = "bad_request"
+	errKindBlameTimeout = "blame_timeout"
+
+	// access-control additions.
+	errKindUnauthorized    = "unauthorized"
+	errKindForbiddenOrigin = "forbidden_origin"
 )
 
 type apiError struct {

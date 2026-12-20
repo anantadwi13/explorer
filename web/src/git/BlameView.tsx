@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as api from '../api/client'
+import { rawFetch } from '../api/session'
 import type { ApiError, BlameResponse, BlameChunk } from '../api/types'
 import { isUncommittedChunk } from '../api/types'
 import { lowlight } from '../components/syntax/grammars'
@@ -201,7 +202,7 @@ export default function BlameView({ path, pinnedRef, wrap = true }: Props) {
     // "Refetching" status is shown only on warm mounts — on a cold mount the
     // chunk-level "Computing blame…" placeholder already conveys progress.
     setRefetching(cached !== null)
-    fetch(api.rawUrl(path, resolvedRef))
+    rawFetch(api.rawUrl(path, resolvedRef))
       .then(async (r) => {
         if (cancelled) return
         if (!r.ok) {

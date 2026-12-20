@@ -4,8 +4,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 > ⚠ **Playground / personal use only.** This is a hobby project, not a
-> hardened service. There is no authentication, no rate limiting, and no
-> security audit. Anyone who can reach the port can read every file
+> hardened service. By default there is no authentication, and even with
+> the optional password there is no TLS and no security audit. Anyone who
+> can reach the port (and, with a password, guess it) can read every file
 > under the served directory. Run it on your own machine bound to
 > loopback (the default), or on a trusted LAN — never expose it to the
 > public internet, behind a tunnel, or on a shared host.
@@ -153,6 +154,20 @@ explorer /home/alice/docs --port 9000
 
 # Expose on all interfaces (LAN-accessible — read the warning below)
 explorer . --host 0.0.0.0
+
+# Require a password (log in once per browser; sessions last 30 days)
+EXPLORER_PASSWORD='a-long-passphrase' explorer . --host 0.0.0.0
+```
+
+With `EXPLORER_PASSWORD` set, every API and `/raw/` request needs a login session; the page shell itself stays public because it contains no file data. An empty value counts as unset (no login). Prefer a long password: wrong guesses are slowed to about one per second for everyone together, which makes guessing slow but not impossible. The password is read from the environment (never a flag, so it stays out of the process list) and is never printed. Sessions live in memory and end when the server restarts. With a password, the startup output looks like this:
+
+```
+explorer (playground build — password login, no audit; do not expose publicly)
+explorer serving /home/alice/docs
+  → http://0.0.0.0:8080
+  🔒 password required (EXPLORER_PASSWORD)
+  ⚠ the password is sent over plain HTTP — fine on a trusted network, not on public Wi-Fi.
+  ⚠ host is not loopback — anyone on this network can reach the login page.
 ```
 
 When `--host` is not a loopback address, the startup banner prints a warning:
@@ -172,6 +187,10 @@ explorer serving /home/alice/docs
 | `--port` | `8080` | TCP port to listen on |
 | `--host` | `127.0.0.1` | Address to bind to |
 | `--version`, `-v` | — | Print `<version> (commit <short-sha>, built <yyyy-mm-dd>)` and exit |
+
+| Environment variable | Description |
+|----------------------|-------------|
+| `EXPLORER_PASSWORD` | When non-empty, require this password to log in before any file or API request is served. Unset or empty means no login. |
 
 ## Features
 
@@ -206,9 +225,11 @@ Everything is **read-only**: no `checkout`, `commit`, `stage`, `fetch`, `push`, 
 - **Read-only.** No write, update, or delete endpoints exist. The binary never modifies the served tree.
 - **Loopback by default.** `--host` defaults to `127.0.0.1`, so out of the box only your own machine can reach it.
 - **Path-traversal containment.** Every path-accepting endpoint resolves the request relative to the served root, rejects `..` and absolute paths, and follows symlinks only if the resolved target stays inside the root. Symlinks pointing outside the root are silently dropped from listings and return `400 outside_root` when accessed directly.
-- **No authentication.** There is no login, no token, no per-file ACL.
+- **Optional password.** Without `EXPLORER_PASSWORD` there is no authentication at all and no per-file ACL. With it, a single shared password gates every `/api/` and `/raw/` route; the session cookie is `HttpOnly` and `SameSite=Strict`, failed logins are slowed globally, and non-`GET` requests from another origin are refused.
+- **Plain HTTP.** The password and the session cookie travel unencrypted. That is fine on a trusted home network and not fine on public Wi-Fi; there is no TLS yet.
+- **`/raw/` is sandboxed.** Every `/raw/` response carries `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`, and HTML, XHTML, SVG and XML files are sent as downloads (`Content-Disposition: attachment`). Opening such a file's `/raw/` address directly therefore downloads it instead of rendering it; the in-app viewer still shows its source.
 
-Because there is no authentication, **`--host 0.0.0.0` exposes every file under the served root to anyone who can reach your machine on the network.** Only do this on a network you trust. Do not expose `explorer` to the public internet.
+Without a password, **`--host 0.0.0.0` exposes every file under the served root to anyone who can reach your machine on the network.** Only do this on a network you trust. Do not expose `explorer` to the public internet, with or without a password.
 
 ## Development
 
@@ -230,7 +251,7 @@ make e2e-deps         # one-time: install playwright browser system libs (needs 
 
 ### End-to-end tests
 
-The `make e2e` target builds the binary, regenerates the sample-repo fixture (deterministic SHAs), and runs Playwright against two instances of the binary — one pointed at the sample repo, one at a non-repo directory — to exercise the git surface end to end. On a fresh machine run `make e2e-deps` once to install the browser system libraries (this uses `sudo`). The Playwright workspace lives under `e2e/` and is independent of the SPA's `package.json` so SPA builds don't pull Playwright as a transitive dev dep.
+The `make e2e` target builds the binary, regenerates the sample-repo fixture (deterministic SHAs), and runs Playwright against three instances of the binary — one pointed at the sample repo, one at a non-repo directory, and one behind a password — to exercise the git surface and the login end to end. On a fresh machine run `make e2e-deps` once to install the browser system libraries (this uses `sudo`). The Playwright workspace lives under `e2e/` and is independent of the SPA's `package.json` so SPA builds don't pull Playwright as a transitive dev dep.
 
 `internal/server/ui/dist/` is committed to source control so module-proxy installs (`go install`, `go run`) ship a working SPA. **Run `make web-commit` whenever you change anything under `web/src/`** so the embedded build stays in sync.
 
@@ -243,7 +264,7 @@ These are intentionally deferred:
 - ~~Syntax highlighting for code~~ ✓ shipped — Go, TypeScript, Python, Kotlin, Swift, Rust, and 35+ more languages plus JSON/TOML/GraphQL/Protobuf; see `web/src/components/syntax/grammars.ts` for the full list
 - README auto-render in folder listings
 - Tree pagination per folder
-- Authentication / multi-user
+- Multi-user accounts (a single optional shared password exists)
 - Write / update / delete
 - PDF, Office, video, audio preview
 

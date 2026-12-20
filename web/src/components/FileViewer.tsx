@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import * as api from '../api/client'
 import { INLINE_CAP, rawUrl } from '../api/client'
+import { rawFetch } from '../api/session'
 import type { MetaResponse, ApiError, TreeEntry } from '../api/types'
 import { useLayout } from './LayoutContext'
 import { useWrap } from '../hooks/useWrap'
@@ -154,7 +155,7 @@ export default function FileViewer({ path, pinnedRef }: Props) {
         setError({ error: 'too_large', message: 'file exceeds inline preview size cap' })
         return
       }
-      fetch(rawUrl(path, pinnedRef))
+      rawFetch(rawUrl(path, pinnedRef))
         .then(async (r) => {
           if (cancelled) return
           if (!r.ok) {

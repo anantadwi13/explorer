@@ -33,6 +33,8 @@ export interface ApiError {
     | 'not_a_repo'
     | 'unknown_ref'
     | 'blame_timeout'
+    | 'unauthorized'
+    | 'forbidden_origin'
   message: string
 }
 
