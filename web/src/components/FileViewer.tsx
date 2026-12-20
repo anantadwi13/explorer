@@ -24,6 +24,7 @@ import { useCapabilities } from '../capabilities/CapabilitiesContext'
 import EditSession, { type EditActions, type SavedInfo } from './editor/EditSession'
 import { decodeForEdit, type EditableText } from './editor/editText'
 import { errorMessage } from './errorMessage'
+import ActionsMenu from './fsops/ActionsMenu'
 import './FileViewer.css'
 
 interface Props {
@@ -304,6 +305,7 @@ export default function FileViewer({ path, pinnedRef }: Props) {
           onBack={goBack}
           onCopyLink={onCopyLink}
           showDownload={canDownload(error.error)}
+          showActions={write && !pinnedRef && canDownload(error.error)}
         />
         {/* Nothing is read through an outward link, its history included. */}
         {error.error !== 'outside_root' && <FileLastCommitStrip path={path} pinnedRef={pinnedRef} />}
@@ -365,6 +367,7 @@ export default function FileViewer({ path, pinnedRef }: Props) {
         onCopyLink={onCopyLink}
         onCopyPermalink={permalink ? () => onCopyPermalink(permalink) : undefined}
         showDownload
+        showActions={write && !pinnedRef}
         onEdit={canEdit ? onEdit : undefined}
         opening={opening}
         wrapToggle={
@@ -421,6 +424,8 @@ interface HeadProps {
   onCopyLink: () => void
   onCopyPermalink?: () => void
   showDownload: boolean
+  // The ⋯ menu (Rename, Delete); write mode only, and not while editing.
+  showActions?: boolean
   wrapToggle?: { wrap: boolean; onToggle: () => void }
   onEdit?: () => void
   opening?: boolean
@@ -440,6 +445,7 @@ function FileHead({
   onCopyLink,
   onCopyPermalink,
   showDownload,
+  showActions,
   wrapToggle,
   onEdit,
   opening,
@@ -546,6 +552,7 @@ function FileHead({
             <DownloadIcon /> <span className="btn-label">Download</span>
           </a>
         )}
+        {showActions && !editActions && <ActionsMenu path={path} name={filename} isDir={false} />}
       </div>
     </div>
   )

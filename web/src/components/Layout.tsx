@@ -7,6 +7,8 @@ import { LayoutSidebar } from './LayoutSidebar'
 import Toolbar from './Toolbar'
 import Toast from './Toast'
 import SettingsMenu from './SettingsMenu'
+import AddButton from './fsops/AddButton'
+import { FsRefreshProvider } from './fsops/RefreshContext'
 import { MenuIcon } from './icons'
 import './Layout.css'
 
@@ -196,6 +198,7 @@ export default function Layout() {
 
   return (
     <LayoutContext.Provider value={ctxValue}>
+      <FsRefreshProvider>
       <div className={`app${sidebarHidden ? ' sidebar-hidden' : ''}`}>
         {!isDesktop && (
           <header className="topbar">
@@ -207,6 +210,7 @@ export default function Layout() {
               <MenuIcon />
             </button>
             <div className="topbar-title">Explorer</div>
+            <AddButton />
             <SettingsMenu />
           </header>
         )}
@@ -232,6 +236,7 @@ export default function Layout() {
 
         {toast && <Toast message={toast} />}
       </div>
+      </FsRefreshProvider>
     </LayoutContext.Provider>
   )
 }

@@ -138,6 +138,7 @@ func main() {
 		opts = append(opts, server.WithWrite())
 	}
 	srv := server.New(absRoot, opts...)
+	defer srv.Close()
 	httpServer := &http.Server{
 		Addr:    addr,
 		Handler: srv,

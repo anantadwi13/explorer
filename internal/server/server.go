@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"os"
 	"path"
 	"strings"
 	"sync"
@@ -17,8 +18,9 @@ type Server struct {
 	resolver *resolver.Resolver
 	mux      *http.ServeMux
 	auth     *auth.Auth // nil when no password is configured
-	write    bool       // write mode: files can be saved
-	saveMu   sync.Mutex // one save at a time
+	write    bool       // write mode: files can be changed
+	writeMu  sync.Mutex // one change (save, create, rename, delete) at a time
+	fsRoot   *os.Root   // the served root, opened for changes; nil without write mode
 }
 
 type config struct {
@@ -66,6 +68,15 @@ func New(root string, opts ...Option) *Server {
 		panic("server: write mode requires a password")
 	}
 	s := &Server{root: root, write: cfg.write}
+	if cfg.write {
+		// Every create, rename and delete goes through this handle, so no
+		// path, symlink or race can reach outside the served folder.
+		fsRoot, err := os.OpenRoot(root)
+		if err != nil {
+			panic("server: cannot open the served folder for writing: " + err.Error())
+		}
+		s.fsRoot = fsRoot
+	}
 	if cfg.password != "" {
 		var aopts []auth.Option
 		if cfg.hasDelay {
@@ -81,6 +92,14 @@ func New(root string, opts ...Option) *Server {
 	return s
 }
 
+// Close releases the handle on the served folder that write mode keeps open.
+func (s *Server) Close() error {
+	if s.fsRoot == nil {
+		return nil
+	}
+	return s.fsRoot.Close()
+}
+
 // ServeHTTP is the gate in front of the whole mux: /raw/ hardening headers,
 // the Origin check, then the session check for gated paths.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -93,6 +112,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// request is looked at.
 	if r.Method == http.MethodPut && (isRawPath(p) || isRawPath(r.URL.Path)) && !s.write {
 		writeError(w, errKindReadOnly, "the server is read-only; start it with --write to edit files", http.StatusForbidden)
+		return
+	}
+
+	// The same for the file-management routes.
+	if !s.write && isFsopsPath(p) {
+		writeError(w, errKindReadOnly, "the server is read-only; start it with --write to change files", http.StatusForbidden)
 		return
 	}
 

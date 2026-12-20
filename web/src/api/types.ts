@@ -38,6 +38,8 @@ export interface ApiError {
     | 'read_only'
     | 'forbidden_path'
     | 'conflict'
+    | 'exists'
+    | 'invalid_name'
   message: string
 }
 

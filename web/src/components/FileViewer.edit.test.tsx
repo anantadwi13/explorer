@@ -549,3 +549,35 @@ describe('unsaved changes', () => {
     expect(ev.defaultPrevented).toBe(false)
   })
 })
+
+describe('Actions menu in the file header', () => {
+  it('shows after Download in write mode and is hidden while editing', async () => {
+    metaMock.mockResolvedValue({ ok: true, data: mdMeta })
+    fetchMock.mockImplementation(async () => rawResponse('# hi'))
+    renderViewer('notes/todo.md')
+    const actions = await screen.findByRole('button', { name: 'Actions for todo.md' })
+    const download = screen.getByTitle('Download')
+    // after Download in the DOM
+    expect(download.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(actions)
+    expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument()
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    })
+    await screen.findByLabelText('editor')
+    expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull()
+  })
+
+  it('is absent when the server is read-only', async () => {
+    capsMock.mockResolvedValue({ ok: true, data: { write: false } })
+    metaMock.mockResolvedValue({ ok: true, data: mdMeta })
+    fetchMock.mockImplementation(async () => rawResponse('# hi'))
+    const { container } = renderViewer('notes.md')
+    await waitFor(() => expect(container.querySelector('.file-detail')).not.toBeNull())
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull()
+  })
+})

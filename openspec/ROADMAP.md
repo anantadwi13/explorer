@@ -26,15 +26,7 @@ The rule for all of it: **if there is a password, everything needs login.** A pl
    - Save refuses non-UTF-8 files, keeps the file's line endings (CRLF stays CRLF), and warns when the file changed on disk since it was opened instead of overwriting it.
    - No writes inside `.git/`.
    - Specs and README must stop saying "read-only" without "by default".
-3. **File management**
-   - New file, new folder, rename, delete.
-   - Buttons: a **+** beside the settings icon (desktop and mobile) opens a modal titled "Add to <folder>/" with New file, New folder and Upload files. The target is the current folder, or the viewed file's folder. Rename and Delete sit in a **⋯** menu on each listing row and in the file viewer header. All of it appears only in write mode, when logged in.
-   - Rename changes the name only, within the same folder; renaming onto an existing name is refused.
-   - Delete is permanent. The dialog asks the user to type the item's relative path (e.g. `notes/2026/todo.md`); for a folder it shows how many files it contains, counting up to 1,000 and then showing "1,000+ files".
-   - The API checks it too: `DELETE` carries `path` and `confirm`, and the server refuses unless they match exactly.
-   - The served root and `.git` cannot be renamed or deleted.
-   - Delete and rename act on the entry itself, never on a symlink's target. The path resolver follows links, so these need their own resolution step.
-   - Creating new names needs a resolver step for paths that do not exist yet, just as strict as the existing one.
+3. **File management** — done; archived as `openspec/changes/archive/2026-12-20-write-mode-file-management/`, spec in `openspec/specs/write-mode/spec.md` (endpoints `POST /api/create`, `/api/rename`, `/api/delete`, `GET /api/count`).
 4. **Upload**
    - Up to 100 MB per file.
    - Resumable: start (name, size) → upload id; send chunks with offsets; ask how much arrived; finish renames into place. After a reload the user picks the same file again and it continues.
@@ -42,6 +34,12 @@ The rule for all of it: **if there is a password, everything needs login.** A pl
    - `.explorer/` at the served root is hidden from listings and refused by `/raw/`, editing, rename and delete.
    - One file per upload; uploaded from the **+** modal.
    - An existing name: ask first (overwrite or cancel).
+   - Endpoints, in the flat style chosen in step 3 (not `/api/create`, which only makes empty files and folders):
+     - `POST /api/upload` `{path, size}` → `{id}`
+     - `PUT /api/upload/<id>?offset=N` with the chunk bytes → `{received}`
+     - `GET /api/upload/<id>` → `{received}`, to resume after a drop
+     - `POST /api/upload/<id>/finish` `{overwrite}` → `{path}`; answers `exists` when the name is taken and `overwrite` is false, so the app can ask and retry
+     - `POST /api/upload/<id>/cancel`
 
 ## Later
 

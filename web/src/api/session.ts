@@ -33,8 +33,8 @@ async function noteUnauthorized(resp: Response): Promise<void> {
 }
 
 // rawFetch is fetch for /raw/ and /api/ URLs that also handles `unauthorized`.
-export async function rawFetch(url: string): Promise<Response> {
-  const resp = await fetch(url)
+export async function rawFetch(url: string, init?: RequestInit): Promise<Response> {
+  const resp = init ? await fetch(url, init) : await fetch(url)
   await noteUnauthorized(resp)
   return resp
 }

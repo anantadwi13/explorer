@@ -3,6 +3,7 @@ import { useBlocker } from 'react-router-dom'
 import * as api from '../../api/client'
 import type { ApiError } from '../../api/types'
 import { useLayout } from '../LayoutContext'
+import Dialog from '../Dialog'
 import { displayText, encodeForSave, type EditableText } from './editText'
 import type { CodeEditorHandle } from './CodeEditor'
 import { loadCodeEditor } from './loadCodeEditor'
@@ -253,49 +254,4 @@ export default function EditSession({ path, filename, initial, etag, wrap, onSav
 
 function HeadSlot({ render, ...actions }: EditActions & { render: Props['renderHead'] }) {
   return <>{render(actions)}</>
-}
-
-interface DialogProps {
-  title: string
-  message: string
-  actions: { label: string; primary?: boolean; onClick: () => void }[]
-  onEscape: () => void
-}
-
-function Dialog({ title, message, actions, onEscape }: DialogProps) {
-  const first = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    first.current?.focus()
-  }, [])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.preventDefault()
-      e.stopPropagation()
-      onEscape()
-    }
-    // Capture, so the app's own Escape shortcut never sees the key.
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [onEscape])
-  return (
-    <div className="dialog-scrim">
-      <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-msg">
-        <h2 id="dialog-title">{title}</h2>
-        <p id="dialog-msg">{message}</p>
-        <div className="dialog-actions">
-          {actions.map((a, i) => (
-            <button
-              key={a.label}
-              ref={i === 0 ? first : undefined}
-              className={`btn${a.primary ? ' primary' : ''}`}
-              onClick={a.onClick}
-            >
-              {a.label}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
 }

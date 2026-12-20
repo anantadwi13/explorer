@@ -109,8 +109,8 @@ func (s *Server) handlePut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.saveMu.Lock()
-	defer s.saveMu.Unlock()
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 
 	// The file may have changed while the body was arriving.
 	res, serr := s.checkSave(reqPath, ifMatch)

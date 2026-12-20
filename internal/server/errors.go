@@ -31,6 +31,12 @@ const (
 	errKindConflict      = "conflict"
 	errKindNotUTF8       = "not_utf8"
 	errKindPermission    = "permission_denied"
+
+	// file-management additions.
+	errKindExists      = "exists"
+	errKindInvalidName = "invalid_name"
+	errKindOutsideRoot = "outside_root"
+	errKindNotRegular  = "not_regular"
 )
 
 type apiError struct {

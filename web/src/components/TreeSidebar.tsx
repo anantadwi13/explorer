@@ -5,6 +5,7 @@ import type { TreeEntry } from '../api/types'
 import { useLayout } from './LayoutContext'
 import { CaretIcon, FolderIcon, FileIcon } from './icons'
 import { iconForFile, isLink } from './iconForFile'
+import { useFsRefresh } from './fsops/RefreshContext'
 import './TreeSidebar.css'
 
 // Shared store for the lazy folder tree. The active path drives a reactive
@@ -110,6 +111,30 @@ export default function TreeSidebar({
     if (!activePath) return
     for (const p of revealChain(activePath)) void loadChildren(p)
      }, [activePath, loadChildren])
+
+  // After a create, rename or delete, every level that was loaded is fetched
+  // again. `expanded` is not touched, so open folders stay open; a folder that
+  // no longer exists is dropped from the loaded levels.
+  const { version } = useFsRefresh()
+  const seenVersion = useRef(version)
+  useEffect(() => {
+    if (seenVersion.current === version) return
+    seenVersion.current = version
+    for (const folderPath of Array.from(loaded.current)) {
+      void api.tree(folderPath).then((res) => {
+        if (res.ok) {
+          setChildren((prev) => new Map(prev).set(folderPath, res.data.entries))
+        } else if (res.error.error === 'not_found' || res.error.error === 'not_regular') {
+          loaded.current.delete(folderPath)
+          setChildren((prev) => {
+            const next = new Map(prev)
+            next.delete(folderPath)
+            return next
+          })
+        }
+      })
+    }
+  }, [version])
 
   const isActive = useCallback((entryPath: string) => entryPath === activePath, [activePath])
   const isExpanded = useCallback((folderPath: string) => expanded.has(folderPath), [expanded])

@@ -12,6 +12,12 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/login", s.handleLogin)
 	s.mux.HandleFunc("/api/capabilities", s.handleCapabilities)
 
+	// file management (write mode only; ServeHTTP answers read_only otherwise).
+	s.mux.HandleFunc("/api/create", s.handleCreate)
+	s.mux.HandleFunc("/api/rename", s.handleRename)
+	s.mux.HandleFunc("/api/delete", s.handleDelete)
+	s.mux.HandleFunc("/api/count", s.handleCount)
+
 	// git-reader endpoints — all exact-match, all JSON, all read-only.
 	s.mux.HandleFunc("/api/git/info", s.handleGitInfo)
 	s.mux.HandleFunc("/api/git/refs", s.handleGitRefs)

@@ -290,7 +290,7 @@ Two limitations are accepted. A working-tree file that is overwritten in place w
 
 ### Requirement: Error responses
 
-API endpoints SHALL return typed errors for predictable failure modes so the SPA can render specific messages. Recognised error types: `not_found`, `permission_denied`, `outside_root`, `not_regular`, `too_large`, `not_utf8`, `unknown_ref`, `unauthorized`, `forbidden_origin`, `read_only`, `forbidden_path`, `conflict`. Unknown failures SHALL surface as a generic `internal_error`.
+API endpoints SHALL return typed errors for predictable failure modes so the SPA can render specific messages. Recognised error types: `not_found`, `permission_denied`, `outside_root`, `not_regular`, `too_large`, `not_utf8`, `unknown_ref`, `unauthorized`, `forbidden_origin`, `read_only`, `forbidden_path`, `conflict`, `exists`, `invalid_name`. Unknown failures SHALL surface as a generic `internal_error`.
 
 The `unknown_ref` type SHALL be returned when an endpoint that accepts a `ref` parameter receives a value that does not resolve to a commit (unknown SHA, ambiguous prefix, malformed value, or `ref` set on a served root with no git repository). HTTP status for `unknown_ref` is 404.
 
@@ -349,4 +349,14 @@ The `read_only` type SHALL be returned with HTTP 403 when a request would change
 
 - **WHEN** a client sends `DELETE /raw/notes.md`
 - **THEN** the response is HTTP 405 with error `bad_request`
+
+#### Scenario: Name already taken
+
+- **WHEN** a create or rename in write mode targets a name that already exists in that folder
+- **THEN** the response is a typed `exists` error (HTTP 409)
+
+#### Scenario: Name not allowed
+
+- **WHEN** a create or rename in write mode gives a name such as `a/b`, `..` or `.git`
+- **THEN** the response is a typed `invalid_name` error (HTTP 400)
 

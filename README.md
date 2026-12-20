@@ -192,8 +192,18 @@ What saving does and does not do:
 - If the file changed on disk after you pressed **Edit**, saving shows "This file changed on disk since you opened it." with **Overwrite** and **Cancel** instead of replacing it silently.
 - A leading byte-order mark is kept. Line endings are kept as one kind: a file with at least as many CRLF as bare LF is saved with CRLF everywhere, otherwise with LF everywhere, so a file with mixed line endings comes out uniform.
 - The rename gives the file a new inode: hard links to it stop sharing its content, and the file becomes owned by the user running `explorer`.
-- Nothing inside a `.git` folder can be written, and there is no way to create, rename, delete or upload files yet.
+- Nothing inside a `.git` folder can be written.
 - Leaving the editor with unsaved changes asks "Discard changes?"; closing or reloading the tab triggers the browser's own warning.
+
+#### New files and folders, rename, delete
+
+In write mode a **+** button next to the settings icon opens "Add to <folder>/" with **New file** (an empty file) and **New folder**. Every folder row, and the file header after **Download**, has a **⋯** menu with **Rename** and **Delete**; it is always visible, so it works on a phone.
+
+- **Delete is permanent** (no trash). The dialog shows the item's path and, for a folder, how many files it holds (up to "1,000+"), and **Delete** stays disabled until you type the path exactly. The server checks the same confirmation, so a script cannot delete by accident either.
+- **Rename** keeps the item in its folder; moving between folders is not supported. A name that already exists is refused (`exists`), as are names with `/` or `\`, `.`, `..`, longer than 255 bytes, and `.git`.
+- **What is protected:** the served folder itself cannot be renamed or deleted, and nothing at or inside `.git` can be created, renamed or deleted. Renaming or deleting a symlink acts on the link, never on what it points to.
+- **Containment:** all changes go through Go's `os.Root`, so no path, symlink or race can reach outside the served folder. One change runs at a time.
+- The HTTP surface is `POST /api/create`, `POST /api/rename`, `POST /api/delete` and `GET /api/count`. Without `--write` they answer `403 read_only`.
 
 When `--host` is not a loopback address, the startup banner prints a warning:
 
@@ -248,7 +258,7 @@ The git surface is **read-only**: no `checkout`, `commit`, `stage`, `fetch`, `pu
 
 `explorer` is designed for trusted, local use:
 
-- **Read-only by default.** Without `--write` the only way a request could change a file, `PUT /raw/<path>`, answers `403 read_only` and the binary never modifies the served tree. With `--write` a login is always required, saves must pass the same `Origin` check and carry the ETag of the version being replaced, and nothing inside `.git/` can be written. There are still no create, rename or delete endpoints.
+- **Read-only by default.** Without `--write` the only way a request could change a file, `PUT /raw/<path>`, answers `403 read_only` and the binary never modifies the served tree. With `--write` a login is always required, saves must pass the same `Origin` check and carry the ETag of the version being replaced, and nothing inside `.git/` can be written. Creating, renaming and deleting (`POST /api/create|rename|delete`) follow the same rules: login, `Origin` check, JSON bodies of at most 4 KB, and every change made through `os.Root` inside the served folder.
 - **Loopback by default.** `--host` defaults to `127.0.0.1`, so out of the box only your own machine can reach it.
 - **Path-traversal containment.** Every path-accepting endpoint resolves the request relative to the served root, rejects `..` and absolute paths, and follows symlinks only if the resolved target stays inside the root. Symlinks pointing outside the root are silently dropped from listings and return `400 outside_root` when accessed directly.
 - **Optional password.** Without `EXPLORER_PASSWORD` there is no authentication at all and no per-file ACL. With it, a single shared password gates every `/api/` and `/raw/` route; the session cookie is `HttpOnly` and `SameSite=Strict`, failed logins are slowed globally, and non-`GET` requests from another origin are refused.
@@ -277,7 +287,7 @@ make e2e-deps         # one-time: install playwright browser system libs (needs 
 
 ### End-to-end tests
 
-The `make e2e` target builds the binary, regenerates the sample-repo fixture (deterministic SHAs), and runs Playwright against several instances of the binary — one pointed at the sample repo, one at a non-repo directory, one behind a password, and one with `--write` serving a throwaway folder in the OS temp directory — to exercise the git surface, the login and the editor end to end. On a fresh machine run `make e2e-deps` once to install the browser system libraries (this uses `sudo`). The Playwright workspace lives under `e2e/` and is independent of the SPA's `package.json` so SPA builds don't pull Playwright as a transitive dev dep.
+The `make e2e` target builds the binary, regenerates the sample-repo fixture (deterministic SHAs), and runs Playwright against several instances of the binary — one pointed at the sample repo, one at a non-repo directory, one behind a password, and two with `--write` serving throwaway folders in the OS temp directory (editing, and file management) — to exercise the git surface, the login and the editor end to end. On a fresh machine run `make e2e-deps` once to install the browser system libraries (this uses `sudo`). The Playwright workspace lives under `e2e/` and is independent of the SPA's `package.json` so SPA builds don't pull Playwright as a transitive dev dep.
 
 `internal/server/ui/dist/` is committed to source control so module-proxy installs (`go install`, `go run`) ship a working SPA. **Run `make web-commit` whenever you change anything under `web/src/`** so the embedded build stays in sync.
 
@@ -291,7 +301,7 @@ These are intentionally deferred:
 - README auto-render in folder listings
 - Tree pagination per folder
 - Multi-user accounts (a single optional shared password exists)
-- Create / rename / delete / upload (saving an edited text file with `--write` exists)
+- Upload, moving between folders and a trash (saving, creating, renaming and deleting with `--write` exist)
 - PDF, Office, video, audio preview
 
 ## Troubleshooting

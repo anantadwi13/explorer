@@ -6,31 +6,3 @@
   color: var(--fg);
   font-size: 13px;
 }
-
-.dialog-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgba(0, 0, 0, 0.4);
-}
-.dialog {
-  width: min(420px, 100%);
-  padding: 20px;
-  background: var(--bg-panel);
-  color: var(--fg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
-}
-.dialog h2 { margin: 0 0 8px; font-size: 16px; }
-.dialog p { margin: 0 0 16px; color: var(--fg-muted); font-size: 14px; }
-.dialog-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.dialog-actions .btn { min-height: 44px; min-width: 44px; justify-content: center; }
