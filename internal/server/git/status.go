@@ -51,7 +51,7 @@ func (r *Repo) Status() (StatusResult, error) {
 	if err != nil {
 		return out, err
 	}
-	st, err := wt.Status()
+	st, err := r.worktreeStatus()
 	if err != nil {
 		// Worktree.Status currently never errors on a conflicted repo, but
 		// keep the path safe just in case.
@@ -254,6 +254,14 @@ func (r *Repo) readWorktreeFile(_ *gogit.Worktree, path string) *blobView {
 	info, err := os.Lstat(full)
 	if err != nil {
 		return nil
+	}
+	// A symlink's content is its target, as in git. It is never followed.
+	if info.Mode()&os.ModeSymlink != 0 {
+		target, err := os.Readlink(full)
+		if err != nil {
+			return nil
+		}
+		return &blobView{content: []byte(target), size: int64(len(target))}
 	}
 	if !info.Mode().IsRegular() {
 		return nil
