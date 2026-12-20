@@ -72,3 +72,7 @@
 .status-untracked li:hover {
   border-color: var(--fg-muted);
 }
+
+@media (max-width: 767px) {
+  .status-page { padding-inline: 0; }
+}

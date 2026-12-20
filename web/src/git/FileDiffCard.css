@@ -191,3 +191,14 @@
   font-size: 0.85rem;
   color: var(--fg-muted);
 }
+
+/* Phones: every column of spacing around the hunks is one less column of code.
+   Only the card's own border stays, so the diff lines up with the file viewer,
+   which is inset by the app's content padding and one border. */
+@media (max-width: 767px) {
+  .filediff-body:has(> .diff-hunk) {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+}
