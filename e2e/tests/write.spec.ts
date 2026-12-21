@@ -130,6 +130,9 @@ test('Escape inside the editor does not leave the file', async ({ page }) => {
 })
 
 test('the editor chunk is preloaded in the background, without pressing Edit', async ({ page }) => {
+  // beforeEach leaves the app open on "/", which may not have run its own
+  // preload yet. Unload it first, so only the page under test is counted.
+  await page.goto('about:blank')
   const scripts: string[] = []
   page.on('request', (r) => {
     if (r.resourceType() === 'script') scripts.push(new URL(r.url()).pathname)
