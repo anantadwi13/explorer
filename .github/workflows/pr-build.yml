@@ -223,10 +223,20 @@ jobs:
           done
           [ "$fail" -eq 0 ] || exit 1
 
+  # Builds and tests the container image; never pushes it.
+  docker:
+    needs: prepare
+    uses: ./.github/workflows/docker.yml
+    with:
+      ref: ${{ github.event.pull_request.head.sha }}
+      version: ${{ needs.prepare.outputs.version }}
+      commit: ${{ needs.prepare.outputs.short_sha }}
+      build-date: ${{ needs.prepare.outputs.build_date }}
+
   # One stable check name for the branch ruleset to require.
   pr-ok:
     if: always()
-    needs: [prepare, build-web, test, build-binaries, smoke-test]
+    needs: [prepare, build-web, test, build-binaries, smoke-test, docker]
     runs-on: ubuntu-latest
     steps:
       - name: fail unless every job succeeded

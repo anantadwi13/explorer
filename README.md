@@ -57,6 +57,15 @@ EXPLORER_PASSWORD='a-long-passphrase' \
 explorer . --write                           # allow editing (always needs a login)
 ```
 
+Or run it with Docker, without installing anything:
+
+```bash
+docker run --rm -p 127.0.0.1:8080:8080 -v "$PWD:/data:ro" \
+  ghcr.io/anantadwi13/explorer:latest /data --host 0.0.0.0
+```
+
+This serves the current folder, read-only, on http://127.0.0.1:8080. Keep `--host 0.0.0.0`: without it the server is unreachable from outside the container.
+
 | Flag / env | Default | Description |
 |------------|---------|-------------|
 | `--port` | `8080` | TCP port to listen on |

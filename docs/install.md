@@ -132,6 +132,15 @@ See [development.md](development.md) for the dev workflow.
 
 ## Docker / Docker Compose
 
+Each release publishes an image for `linux/amd64` and `linux/arm64` to `ghcr.io/anantadwi13/explorer`, tagged with the release tag. `latest` is the newest stable release. To serve the current directory on `http://localhost:8080`:
+
+```bash
+docker run --rm -p 127.0.0.1:8080:8080 -v "$PWD:/data:ro" \
+  ghcr.io/anantadwi13/explorer:latest /data --host 0.0.0.0
+```
+
+To build the image from a clone of the repository instead:
+
 ```bash
 docker compose up --build
 ```

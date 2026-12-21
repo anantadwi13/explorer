@@ -224,8 +224,25 @@ jobs:
           done
           [ "$fail" -eq 0 ] || exit 1
 
-  release:
+  docker:
     needs: [prepare, smoke-test, test]
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      commit: ${{ needs.prepare.outputs.short_sha }}
+      build-date: ${{ needs.prepare.outputs.build_date }}
+      push: true
+      # The second line is empty for pre-releases and is then ignored.
+      tags: |
+        ghcr.io/${{ github.repository }}:${{ needs.prepare.outputs.version }}
+        ${{ needs.prepare.outputs.make_latest == 'true' && format('ghcr.io/{0}:latest', github.repository) || '' }}
+
+  # Needs docker, so no release is published without its image.
+  release:
+    needs: [prepare, smoke-test, test, docker]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
