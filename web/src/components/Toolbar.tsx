@@ -3,6 +3,7 @@ import { useLayout } from './LayoutContext'
 import Breadcrumbs from './Breadcrumbs'
 import SearchBox from './SearchBox'
 import SettingsMenu from './SettingsMenu'
+import AddButton from './fsops/AddButton'
 import BranchPicker from '../git/BranchPicker'
 import ChangesBadge from '../git/ChangesBadge'
 import { useSidebarHidden } from '../hooks/useSidebarHidden'
@@ -48,6 +49,7 @@ export default function Toolbar() {
             inputRef={searchRef}
           />
         )}
+        {isDesktop && <AddButton />}
         <SettingsMenu />
       </div>
       <div className="toolbar-path">

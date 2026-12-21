@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation, useOutletContext } from 'react-router-dom'
+import { useEffect } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import Layout from './Layout'
 import { GitInfoProvider } from '../git/GitInfoContext'
@@ -103,5 +104,61 @@ describe('keyboard shortcuts on git pages', () => {
       const loc = screen.getByTestId('location')
       expect(loc.textContent).toBe('/')
     })
+  })
+})
+
+describe('global shortcuts inside the editor', () => {
+  function FilePage() {
+    const { onRouteKind } = useOutletContext<{ onRouteKind: (k: 'folder' | 'file') => void }>()
+    useEffect(() => onRouteKind('file'), [onRouteKind])
+    return (
+      <div>
+        <div data-testid="cm" className="cm-editor">
+          <div data-testid="cm-content" className="cm-content" contentEditable suppressContentEditableWarning tabIndex={0}>
+            text
+          </div>
+        </div>
+        <button>outside</button>
+      </div>
+    )
+  }
+
+  function renderFile() {
+    return render(
+      <MemoryRouter initialEntries={['/view/docs/a.md']}>
+        <GitInfoProvider>
+          <Routes>
+            <Route path="/" element={<Layout />}>
+              <Route path="view/*" element={<FilePage />} />
+              <Route path="*" element={<LocationProbe />} />
+            </Route>
+          </Routes>
+          <LocationProbe />
+        </GitInfoProvider>
+      </MemoryRouter>,
+    )
+  }
+
+  it('Escape in the editor does not navigate up; outside it still does', async () => {
+    renderFile()
+    const content = await screen.findByTestId('cm-content')
+    content.setAttribute('contenteditable', 'true')
+    fireEvent.keyDown(content, { key: 'Escape' })
+    expect(screen.getAllByTestId('location').at(-1)!.textContent).toBe('/view/docs/a.md')
+
+    fireEvent.keyDown(screen.getByText('outside'), { key: 'Escape' })
+    await waitFor(() => expect(screen.getAllByTestId('location').at(-1)!.textContent).toBe('/view/docs/'))
+  })
+
+  it('Backspace and "/" in the editor are left to the editor', async () => {
+    renderFile()
+    const content = await screen.findByTestId('cm-content')
+    const bs = new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true })
+    content.dispatchEvent(bs)
+    const slash = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true })
+    content.dispatchEvent(slash)
+    expect(bs.defaultPrevented).toBe(false)
+    expect(slash.defaultPrevented).toBe(false)
+    expect(screen.getAllByTestId('location').at(-1)!.textContent).toBe('/view/docs/a.md')
   })
 })

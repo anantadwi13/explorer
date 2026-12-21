@@ -191,7 +191,7 @@ Detection SHALL remain extension-first: if a file's extension matches the regist
 
 ### Requirement: Raw file streaming endpoint
 
-The server SHALL expose `GET /raw/<path>` which streams the file's bytes with a `Content-Type` header set from MIME detection. The endpoint SHALL NOT set `Content-Disposition: attachment`. The endpoint SHALL NOT inspect query parameters other than the optional `ref` parameter described below.
+The server SHALL expose `GET /raw/<path>` which streams the file's bytes with a `Content-Type` header set from MIME detection. In write mode the same path SHALL also accept `PUT` to save a text file, as defined by the `write-mode` capability's "Saving a text file" requirement; without write mode `PUT` SHALL answer `read_only`. Methods other than `GET`, `HEAD` and `PUT` SHALL answer HTTP 405 with error `bad_request`. Every `/raw/` response, in both modes and including error responses, SHALL carry `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`. When the served `Content-Type` is `text/html`, `application/xhtml+xml`, `image/svg+xml`, `text/xml` or `application/xml` (ignoring parameters such as `charset`), the response SHALL also carry `Content-Disposition: attachment; filename*=UTF-8''<file's base name, percent-encoded>`. For every other type the endpoint SHALL NOT set `Content-Disposition`. The endpoint SHALL NOT inspect query parameters other than the optional `ref` parameter described below.
 
 When `ref` is absent, the endpoint serves the working-tree file and SHALL apply the path-traversal and symlink-containment rules from the `path-resolver` capability.
 
@@ -219,6 +219,7 @@ Two limitations are accepted. A working-tree file that is overwritten in place w
 - **THEN** the response is HTTP 200 with `Content-Type: image/png` (or the correct image mime)
 - **AND** the body is the raw PNG bytes
 - **AND** no `Content-Disposition` header is set
+- **AND** `Content-Security-Policy: sandbox` is set
 
 #### Scenario: Bytes for a download link
 
@@ -229,9 +230,32 @@ Two limitations are accepted. A working-tree file that is overwritten in place w
 
 #### Scenario: Direct address-bar access
 
-- **WHEN** a user opens `/raw/<path>` directly in the browser address bar
+- **WHEN** a user opens `/raw/<path>` directly in the browser address bar for a type that cannot run scripts
 - **THEN** the response is the bare bytes
 - **AND** the browser handles them according to its own MIME defaults (display, save, etc.)
+- **AND** anything it renders runs sandboxed, without scripts and without explorer's cookies
+
+#### Scenario: Script-capable file is sent as a download
+
+- **WHEN** a client requests `GET /raw/site/index.html`
+- **THEN** the response has `Content-Type: text/html; charset=utf-8`
+- **AND** `Content-Disposition: attachment; filename*=UTF-8''index.html`
+- **AND** `Content-Security-Policy: sandbox`
+
+#### Scenario: SVG at a commit is sent as a download
+
+- **WHEN** a client requests `GET /raw/logo.svg?ref=main` and the blob exists
+- **THEN** the response has `Content-Disposition: attachment; filename*=UTF-8''logo.svg`
+
+#### Scenario: Non-ASCII file name
+
+- **WHEN** a client requests `GET /raw/página.html`
+- **THEN** the response has `Content-Disposition: attachment; filename*=UTF-8''p%C3%A1gina.html`
+
+#### Scenario: SPA viewers are unaffected
+
+- **WHEN** the SPA loads an `.html` or `.svg` file's text with `fetch('/raw/…')` for the code viewer
+- **THEN** the text is shown as before, because `fetch` ignores `Content-Disposition` and the sandbox policy
 
 #### Scenario: Raw bytes at a commit
 
@@ -264,11 +288,22 @@ Two limitations are accepted. A working-tree file that is overwritten in place w
 - **THEN** the response is a typed `not_found` error (no such path in the git tree)
 - **AND** no filesystem access is attempted in the `ref`-scoped code path
 
+### Requirement: SPA shell is read-only
+
+Paths served by the static SPA handler (the SPA shell, client routes and built assets) SHALL answer methods other than `GET` and `HEAD` with HTTP 405, an `Allow: GET, HEAD` header and error `bad_request`, never with the SPA shell.
+
+#### Scenario: PUT on a client route
+
+- **WHEN** a client sends `PUT /outside.md`
+- **THEN** the response is HTTP 405 with error `bad_request`
+
 ### Requirement: Error responses
 
-API endpoints SHALL return typed errors for predictable failure modes so the SPA can render specific messages. Recognised error types: `not_found`, `permission_denied`, `outside_root`, `not_regular`, `too_large`, `not_utf8`, `unknown_ref`. Unknown failures SHALL surface as a generic `internal_error`.
+API endpoints SHALL return typed errors for predictable failure modes so the SPA can render specific messages. Recognised error types: `not_found`, `permission_denied`, `outside_root`, `not_regular`, `too_large`, `not_utf8`, `unknown_ref`, `unauthorized`, `forbidden_origin`, `read_only`, `forbidden_path`, `conflict`, `exists`, `invalid_name`. Unknown failures SHALL surface as a generic `internal_error`.
 
 The `unknown_ref` type SHALL be returned when an endpoint that accepts a `ref` parameter receives a value that does not resolve to a commit (unknown SHA, ambiguous prefix, malformed value, or `ref` set on a served root with no git repository). HTTP status for `unknown_ref` is 404.
+
+The `unauthorized` type SHALL be returned with HTTP 401 when a password is configured and a gated request has no valid session, or when a login attempt fails (see the `access-control` capability). The `forbidden_origin` type SHALL be returned with HTTP 403 when a request's `Origin` does not match its `Host`.
 
 #### Scenario: Path does not exist
 
@@ -296,4 +331,74 @@ The `unknown_ref` type SHALL be returned when an endpoint that accepts a `ref` p
 - **WHEN** an endpoint that accepts `ref` receives a value that does not resolve to a commit
 - **THEN** the response is a typed `unknown_ref` error (HTTP 404)
 - **AND** the `error` field of the response body is the string `unknown_ref`
+
+#### Scenario: Request without a session
+
+- **WHEN** a password is configured and a request to `/api/meta?path=README.md` has no valid session
+- **THEN** the response is a typed `unauthorized` error (HTTP 401)
+
+#### Scenario: Cross-origin write
+
+- **WHEN** a `POST` request carries an `Origin` whose host differs from `Host`
+- **THEN** the response is a typed `forbidden_origin` error (HTTP 403)
+
+The `read_only` type SHALL be returned with HTTP 403 when a request would change a file and the binary was not started with `--write`. The `forbidden_path` type SHALL be returned with HTTP 403 when a change targets a path that can never be written, such as anything inside `.git/`. The `conflict` type SHALL be returned with HTTP 412 when a save's `If-Match` does not match the file's current `ETag`.
+
+#### Scenario: Save on a read-only server
+
+- **WHEN** the binary runs without `--write` and a client sends `PUT /raw/notes.md`
+- **THEN** the response is a typed `read_only` error (HTTP 403)
+
+#### Scenario: Save that conflicts
+
+- **WHEN** a save's `If-Match` names an older version of the file
+- **THEN** the response is a typed `conflict` error (HTTP 412)
+
+#### Scenario: Unsupported method on raw
+
+- **WHEN** a client sends `DELETE /raw/notes.md`
+- **THEN** the response is HTTP 405 with error `bad_request`
+
+#### Scenario: Name already taken
+
+- **WHEN** a create or rename in write mode targets a name that already exists in that folder
+- **THEN** the response is a typed `exists` error (HTTP 409)
+
+#### Scenario: Name not allowed
+
+- **WHEN** a create or rename in write mode gives a name such as `a/b`, `..` or `.git`
+- **THEN** the response is a typed `invalid_name` error (HTTP 400)
+
+### Requirement: Reserved .explorer folder at the served root
+
+The entry named `.explorer` at the served root (compared case-insensitively, and including every name that opens it on some supported file system: trailing dots or spaces, a `:stream` suffix, the 8.3 short name `EXPLOR~<digits>`, and the invisible code points HFS+ ignores, as for `.git` in the `write-mode` capability) is reserved for explorer's own data, in every mode, with or without `--write`. `GET /api/tree` for the served root SHALL leave it out of the listing. Any request whose path has `.explorer` as its first segment, or whose resolved real path is at or inside `<served root>/.explorer`, SHALL be answered with HTTP 403 `forbidden_path` by `/api/tree`, `/api/meta`, `GET` and `PUT /raw/`, `POST /api/create`, `/api/rename`, `/api/delete`, `GET /api/count` and as the target of an upload. A rename to the name `.explorer` in the served root SHALL also answer `forbidden_path`. Requests that read a commit (`?ref=`) are not affected. A `.explorer` entry below the served root (for example `docs/.explorer`) is an ordinary entry.
+
+#### Scenario: Hidden from the root listing
+
+- **WHEN** the served root contains `.explorer/` and `notes.md`
+- **THEN** `GET /api/tree?path=` lists `notes.md` and not `.explorer`
+
+#### Scenario: Unfinished uploads not readable
+
+- **WHEN** `.explorer/uploads/<id>.part` exists
+- **AND** a client requests `GET /raw/.explorer/uploads/<id>.part`
+- **THEN** the response is HTTP 403 with error `forbidden_path`
+- **AND** the same happens without `--write` and for `/raw/.EXPLORER/uploads/<id>.part`
+
+#### Scenario: Not reachable through a symlink
+
+- **WHEN** `peek` is a symlink to `.explorer/uploads`
+- **AND** a client requests `GET /api/tree?path=peek`
+- **THEN** the response is HTTP 403 with error `forbidden_path`
+
+#### Scenario: Cannot be renamed into place
+
+- **WHEN** a client sends `POST /api/rename` with `{"path": "stuff", "name": ".explorer"}` in the served root
+- **THEN** the response is HTTP 403 with error `forbidden_path`
+
+#### Scenario: Deeper .explorer is ordinary
+
+- **WHEN** the served root contains `docs/.explorer/readme.txt`
+- **THEN** `GET /api/tree?path=docs` lists `.explorer`
+- **AND** `GET /raw/docs/.explorer/readme.txt` streams the file
 

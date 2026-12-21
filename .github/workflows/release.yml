@@ -51,7 +51,7 @@ jobs:
       # web/.nvmrc and web/package.json#engines.node both absent — pin LTS here.
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
       - name: build SPA
         working-directory: web
         run: |

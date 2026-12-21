@@ -1009,3 +1009,349 @@ Below 800 pixels the stored choice SHALL have no effect: the button SHALL NOT be
 - **AND** the user opens the drawer
 - **THEN** the drawer shows the tree
 
+### Requirement: Login screen
+
+The SPA SHALL provide a `/login` route, rendered outside the main layout, with one password field (`type="password"`, `autocomplete="current-password"`), a submit button labelled "Log in", and a place for an error message. Inside the field's right edge, a button labelled "Show password" switches the field to plain text and becomes "Hide password" (with `aria-pressed` reflecting the state); it never submits the form and returns focus to the field. Submitting SHALL send `POST /api/login`. On success the SPA SHALL navigate to the path in the `next` query parameter when it is a path inside the app (it starts with a single `/`), and to `/` otherwise. On `unauthorized` it SHALL show "Wrong password", clear the field and keep focus in it. While a request is in flight the button SHALL be disabled.
+
+Whenever an API request made by the SPA answers `unauthorized`, the SPA SHALL navigate to `/login?next=<current path and query>`, replacing the current history entry. This SHALL be handled once, in the API client, not per page. Without a configured password the SPA never receives `unauthorized`, so the login screen never appears.
+
+The screen SHALL follow the active theme and the design tokens, and its controls SHALL meet the 44px touch-target rule on phones.
+
+#### Scenario: Opening a file while logged out
+
+- **WHEN** a password is configured and the browser has no session
+- **AND** the user opens `/view/notes/todo.md`
+- **THEN** the SPA shows the login screen at `/login?next=%2Fview%2Fnotes%2Ftodo.md`
+
+#### Scenario: Logging in returns to the requested page
+
+- **WHEN** the user is at `/login?next=%2Fview%2Fnotes%2Ftodo.md`
+- **AND** submits the correct password
+- **THEN** the SPA navigates to `/view/notes/todo.md` and shows the file
+
+#### Scenario: Showing the typed password
+
+- **WHEN** the user has typed a password and presses "Show password"
+- **THEN** the field shows the text in plain characters
+- **AND** the button becomes "Hide password", which masks it again
+- **AND** no login request is sent
+
+#### Scenario: Wrong password
+
+- **WHEN** the user submits a wrong password
+- **THEN** the screen shows "Wrong password"
+- **AND** the field is empty and focused
+
+#### Scenario: `next` pointing elsewhere is ignored
+
+- **WHEN** the user logs in at `/login?next=https%3A%2F%2Fevil.example` or `/login?next=%2F%2Fevil.example`
+- **THEN** the SPA navigates to `/`
+
+#### Scenario: Button disabled while checking
+
+- **WHEN** the user submits and the server has not answered yet
+- **THEN** the "Log in" button is disabled
+
+#### Scenario: No password configured
+
+- **WHEN** no password is configured
+- **THEN** browsing never shows the login screen
+
+### Requirement: Editing a text file
+
+When `GET /api/capabilities` reports `write: true`, the file viewer SHALL show an **Edit** button in the file header for a file that is `text` or `markdown`, decoded as UTF-8, at most 5 MB, and not pinned to a git ref. Without write mode, or for any other file, the button SHALL NOT appear.
+
+Pressing **Edit** SHALL fetch the file's bytes and `ETag` again from `/raw/<path>` and open a code editor (CodeMirror 6) in place of the file's content. The editor code SHALL be a separate chunk that the main bundle does not contain. It is loaded on demand when **Edit** is pressed; in write mode it is also fetched once in the background after the page has settled (at idle time, within about 2 seconds), so that the first **Edit** is usually instant. A session that is not in write mode, and the login page, SHALL never fetch it. A failed background fetch SHALL be silent and SHALL NOT stop **Edit** from loading the chunk itself. If loading the editor fails when **Edit** is pressed (for example because the server was updated and the old file is gone), the editor area SHALL show "Couldn't load the editor." with **Try again** and **Reload page**, the header and the rest of the app SHALL keep working, and **Close** and navigation SHALL NOT ask to discard anything. Only the editor chunk is preloaded, not the language grammars. The editor SHALL show line numbers, highlight the file's language when one is known (plain text otherwise), follow the active theme, and wrap lines when the wrap setting is on. On a markdown file it replaces both the rendered and the code view while open.
+
+While editing, the header SHALL show **Save** and **Close** instead of the viewing actions. **Save** is disabled while there are no unsaved changes or a save is in flight. `Ctrl+S` and `Cmd+S` SHALL save while the editor is open and SHALL never trigger the browser's own "Save page". A save sends `PUT /raw/<path>` with the `If-Match` of the version being edited. On success the editor stays open, adopts the new `ETag`, shows "Saved", and the viewer shows the new content after **Close**.
+
+The editor SHALL keep the file's encoding details: a leading UTF-8 byte-order mark is preserved; if the file has at least as many `CRLF` as bare `LF` line breaks, every line break is saved as `CRLF`, otherwise as `LF`.
+
+On a `conflict` answer the SPA SHALL show a dialog "This file changed on disk since you opened it." with **Overwrite**, which saves again with `If-Match: *`, and **Cancel**, which returns to the editor with the text unchanged. Other errors SHALL be shown in the editor without losing the text.
+
+With unsaved changes, any navigation inside the app (links, tree, breadcrumbs, keyboard shortcuts, browser Back) and **Close** SHALL first ask "Discard changes?" with **Discard** and **Keep editing**. Reloading or closing the tab SHALL trigger the browser's own leave-page warning. Global navigation shortcuts SHALL NOT fire while focus is in the editor.
+
+The editor SHALL use the same font size and row height as the read-only code view (13px text on 20px rows, for the text and the line numbers alike); only on iOS Safari, which zooms the page when a field below 16px is focused, the text is 16px on 24px rows. Its box SHALL have no fixed minimum or maximum height: it ends at the last line and the page scrolls for long files. With wrapping off it scrolls sideways inside the box without rubber-banding past either end, like the code view. Inside the editor, a selection SHALL be clearly visible (also when the editor has lost focus, a little lighter), including on the line that has the cursor. `Tab` SHALL indent instead of moving focus: with an empty selection it inserts the file's indent unit at the cursor, with a selection it indents every selected line, and `Shift+Tab` outdents. The indent unit is detected when the editor opens: a tab if tab-indented lines are at least as many as space-indented ones, otherwise the most common step (2, 4 or 8 spaces) between neighbouring lines; for a file with no indentation, a tab for Go files and Makefiles and two spaces for anything else. Pressing `Escape` and then `Tab` SHALL move focus out of the editor, so keyboard users are not trapped.
+
+**Edit**, **Save** and **Close** SHALL look and size like the other file header actions (such as **Download**): a small button with an icon and a text label, shown as an icon-only button on phones, each with an accessible name and a tooltip. While a save is in flight **Save** reads "Saving…" (accessible name "Saving").
+
+#### Scenario: Edit button only in write mode
+
+- **WHEN** the server reports `write: false`
+- **THEN** no file shows an **Edit** button
+
+#### Scenario: Edit button rules in write mode
+
+- **WHEN** the server reports `write: true`
+- **THEN** `notes.md` and `main.go` show **Edit**
+- **AND** `logo.png`, a non-UTF-8 file, a file over 5 MB, and any file opened with `?ref=` do not
+
+#### Scenario: Editor loads on demand
+
+- **WHEN** the server reports `write: false` and the app shows a file
+- **THEN** the editor chunk is never requested
+
+#### Scenario: Editor is preloaded in write mode
+
+- **WHEN** the server reports `write: true` and the app shows a file without **Edit** being pressed
+- **THEN** the editor chunk is requested once in the background within a few seconds
+- **AND** pressing **Edit** afterwards does not request it again
+
+#### Scenario: The editor fails to load
+
+- **WHEN** the user presses **Edit** and the editor chunk cannot be fetched
+- **THEN** the editor area shows "Couldn't load the editor." with **Try again** and **Reload page**
+- **AND** the file header and the folder tree are still shown and usable
+- **AND** **Try again** fetches the chunk again and opens the editor if that now works
+- **AND** **Close** returns to the viewer without a "Discard changes?" prompt
+
+#### Scenario: A failed preload is silent
+
+- **WHEN** the background fetch of the editor chunk fails
+- **THEN** nothing is shown and no error is logged
+- **AND** pressing **Edit** still tries to load the chunk and shows "Loading editor…" meanwhile
+
+#### Scenario: Save with the keyboard
+
+- **WHEN** the user changes a line and presses `Ctrl+S`
+- **THEN** `PUT /raw/<path>` is sent with the current `If-Match`
+- **AND** "Saved" appears and the editor stays open
+
+#### Scenario: Line endings and BOM survive
+
+- **WHEN** a file with a byte-order mark and `CRLF` line breaks is edited and saved
+- **THEN** the saved bytes start with `EF BB BF`
+- **AND** every line break in them is `CRLF`
+
+#### Scenario: Conflict
+
+- **WHEN** the file changed on disk after **Edit** was pressed and the user saves
+- **THEN** the conflict dialog appears
+- **AND** **Overwrite** saves with `If-Match: *`
+- **AND** **Cancel** keeps the edited text in the editor
+
+#### Scenario: Leaving with unsaved changes
+
+- **WHEN** the editor has unsaved changes and the user clicks another file in the tree
+- **THEN** "Discard changes?" appears
+- **AND** **Keep editing** stays on the file with the text intact
+- **AND** **Discard** opens the other file
+
+#### Scenario: Close without changes
+
+- **WHEN** the editor has no unsaved changes and the user presses **Close**
+- **THEN** the viewer shows the file again without asking
+
+#### Scenario: Editor text matches the code view
+
+- **WHEN** a file is opened in the editor on a desktop or an Android phone
+- **THEN** the text and the line numbers are 13px on 20px rows, as in the code view
+
+#### Scenario: Editor box ends at the last line
+
+- **WHEN** a one-line file is opened in the editor
+- **THEN** the editor box is one row tall plus the code view's top and bottom padding, the same height as the code view of that file, with no empty space below
+- **AND** a file longer than the screen makes the page scroll, not the box
+
+#### Scenario: No sideways rubber-band
+
+- **WHEN** wrapping is off and the editor is scrolled past its left or right edge
+- **THEN** the content does not stretch (`overscroll-behavior-x: none`) and the line-number gutter shows no gap
+
+#### Scenario: Selection is visible
+
+- **WHEN** the user selects text in the editor with Shift+Arrow, Shift+click or a drag
+- **THEN** the selected text has a background clearly different from the editor and from the cursor line, in the light and the dark theme
+
+#### Scenario: Tab indents with the file's own style
+
+- **WHEN** the file is indented with tabs and the user presses `Tab` at the start of a line
+- **THEN** a tab character is inserted and focus stays in the editor
+- **AND** for a file indented with 4 spaces, 4 spaces are inserted
+
+#### Scenario: Tab and Shift+Tab on a selection
+
+- **WHEN** several lines are selected and the user presses `Tab`
+- **THEN** every selected line is indented by one unit
+- **AND** `Shift+Tab` removes one unit from each
+
+#### Scenario: Escape then Tab leaves the editor
+
+- **WHEN** the user presses `Escape` and then `Tab` in the editor
+- **THEN** focus moves to the next control and no indent is inserted
+
+#### Scenario: Header buttons match the other actions
+
+- **WHEN** the file header shows **Edit**, **Save** or **Close**
+- **THEN** each is as tall as the **Download** button and, on a phone, is icon-only like it, with an accessible name
+
+#### Scenario: Escape inside the editor
+
+- **WHEN** focus is in the editor and the user presses Escape
+- **THEN** the app does not navigate up a folder
+
+### Requirement: Add button and modal
+
+When the server reports write mode (`GET /api/capabilities` → `write: true`), the SPA SHALL show an icon button labelled "Add" (a **+** icon) directly before the settings button, in the desktop toolbar and in the mobile top bar. It SHALL NOT be shown without write mode, on the login screen, or on git views (commits, commit detail, local changes).
+
+Activating it SHALL open a modal dialog titled "Add to <folder>/" (the served root shows "Add to /"), where the folder is the one being listed, or the folder of the file being viewed. The dialog SHALL offer **New file**, **New folder** and **Upload file**. Choosing one SHALL show a name field with **Create** and **Cancel**; Enter in the field creates. A typed error (`exists`, `invalid_name`, or any other) SHALL be shown under the field, keeping the typed name. After success the dialog SHALL close, the folder listing and the sidebar tree SHALL show the new entry without a page reload, and the SPA SHALL open the new item (a folder's listing, or a file's viewer).
+
+The dialog SHALL be modal (`aria-modal`), move focus into it on open, close on Escape or **Cancel**, and return focus to the **+** button on close. Its buttons SHALL be at least 44px tall on touch layouts.
+
+#### Scenario: Read-only server
+
+- **WHEN** the server reports `write: false`
+- **THEN** no **+** button is rendered
+
+#### Scenario: Create a file from a file view
+
+- **WHEN** the user views `notes/todo.md` in write mode
+- **AND** taps **+**, **New file**, types `ideas.md` and presses **Create**
+- **THEN** the dialog was titled "Add to notes/"
+- **AND** the SPA navigates to `/view/notes/ideas.md`
+- **AND** the sidebar tree lists `ideas.md` under `notes`
+
+#### Scenario: Name already taken
+
+- **WHEN** the user tries to create `todo.md` in a folder that already has it
+- **THEN** the dialog stays open with a message that the name is already taken
+- **AND** the field still contains `todo.md`
+
+### Requirement: Item actions menu
+
+In write mode, each row of the folder listing SHALL have an actions button labelled "Actions for <name>" (a **⋯** icon) that opens a menu with **Rename** and **Delete**. The row's link SHALL stay a link, and the button SHALL be its sibling, not nested inside it. The file viewer header SHALL have the same button after **Download**, acting on the viewed file; it SHALL be hidden while the editor is open. The sidebar tree SHALL NOT have the menu. The button SHALL be visible without hover and at least 44px on touch layouts. The menu SHALL close on Escape, on choosing an item, and on a click outside it.
+
+#### Scenario: Menu on a listing row
+
+- **WHEN** the user opens a folder in write mode
+- **THEN** every row has an "Actions for <name>" button
+- **AND** activating it shows **Rename** and **Delete**
+
+#### Scenario: Hidden while editing
+
+- **WHEN** the user presses **Edit** on a text file
+- **THEN** the viewer header shows no actions button until the editor is closed
+
+### Requirement: Rename dialog
+
+Choosing **Rename** SHALL open a modal dialog with a name field pre-filled with the current name; for a file with an extension, the part before the last `.` SHALL be selected. **Rename** and **Cancel** buttons; Enter renames. Errors SHALL be shown under the field. After success, the listing and the tree SHALL update without a reload, and if the renamed item is the one being viewed, or one of its parent folders, the SPA SHALL replace the URL with the new one.
+
+#### Scenario: Rename the viewed file
+
+- **WHEN** the user views `notes/todo.md` and renames it to `done.md`
+- **THEN** the URL becomes `/view/notes/done.md`
+- **AND** the browser history has no entry for the old URL added by the rename
+
+#### Scenario: Extension stays unselected
+
+- **WHEN** the rename dialog opens for `report.final.md`
+- **THEN** `report.final` is selected in the field
+
+### Requirement: Delete dialog
+
+Choosing **Delete** SHALL open an alert dialog that says the item will be deleted permanently and shows its full relative path. For a folder it SHALL show "Counting files…" and then "contains N files" or "contains 1,000+ files" from `GET /api/count`. A text field labelled "Type <path> to confirm" SHALL be empty at first, and the danger-styled **Delete** button SHALL stay disabled until the field equals the path exactly (case-sensitive, no trimming). The request SHALL send the path and the typed text as `confirm`. After success, the listing and the tree SHALL update without a reload, and if the deleted item is the one being viewed or one of its parent folders, the SPA SHALL navigate to the nearest remaining parent folder.
+
+#### Scenario: Delete stays disabled until the path is typed
+
+- **WHEN** the delete dialog for `notes/2026/todo.md` is open
+- **AND** the user types `todo.md`
+- **THEN** **Delete** is disabled
+- **AND** typing `notes/2026/todo.md` enables it
+
+#### Scenario: Large folder
+
+- **WHEN** the user opens the delete dialog for a folder with more than 1,000 files
+- **THEN** the dialog says "contains 1,000+ files"
+
+#### Scenario: Delete the viewed folder's file
+
+- **WHEN** the user views `notes/todo.md` and deletes it
+- **THEN** the SPA shows the listing of `notes/`
+- **AND** `todo.md` is not in it
+
+### Requirement: Uploading a file
+
+Choosing **Upload file** in the **+** modal SHALL open the device's file picker for one file. A file larger than 100 MB SHALL be refused in the dialog with a message, without any request. Otherwise the dialog SHALL show an upload panel with the file name, a progress bar with the percentage, the bytes sent of the total (for example "12.0 MB of 48.3 MB") and **Cancel**, and upload the file to the folder the dialog is titled with, in chunks of 4 MiB through the upload endpoints.
+
+- **Existing name**: when the server answers `exists` (at the start or at the finish), the panel SHALL ask "<name> already exists in <folder>/. Replace it?" with **Replace** and **Cancel**. **Replace** repeats the request with `overwrite: true`; **Cancel** ends the upload, cancelling it on the server if it was started.
+- **Connection problems**: after a network error or an HTTP 5xx, the SPA SHALL ask the server how many bytes arrived and retry from there, waiting 1, 2 and 4 seconds; after three failed retries it SHALL show "Upload paused — connection lost" with **Resume** and **Cancel**. A `conflict` answer to a chunk SHALL make it ask the server and continue, not fail.
+- **Resuming after a reload**: the SPA SHALL remember a started upload's id in `localStorage["explorer.uploads"]`, keyed by target path, size and the file's last-modified time. When the user picks a file with the same key, it SHALL ask the server for that id and continue from the bytes received if the path and size match, and start a new upload otherwise or when the server answers `not_found`. The entry SHALL be removed when the upload finishes, is cancelled or is not found.
+- **While sending**: Escape and clicking outside SHALL NOT close the dialog, and leaving or reloading the page SHALL show the browser's leave warning. **Cancel** SHALL stop sending and cancel the upload on the server.
+- **After success**: the dialog SHALL close, the folder listing and the sidebar tree SHALL show the file without a page reload, and the SPA SHALL navigate to the file's viewer.
+- **Too many unfinished uploads**: when the start is refused because 10 unfinished uploads exist, the panel SHALL show the "Too many unfinished uploads" view instead of an error (requirement below).
+- Other typed errors SHALL be shown in the panel with **Close**.
+
+The progress bar SHALL be exposed as a `progressbar` with its current value, and status messages SHALL be announced to screen readers.
+
+#### Scenario: Upload into the viewed folder
+
+- **WHEN** the user lists `photos/` in write mode
+- **AND** taps **+**, **Upload file** and picks `cat.jpg` (3 MB)
+- **THEN** the panel shows `cat.jpg` and its progress
+- **AND** when it finishes the SPA shows `/view/photos/cat.jpg`
+- **AND** the listing of `photos/` contains `cat.jpg`
+
+#### Scenario: Too large in the browser
+
+- **WHEN** the user picks a 150 MB file
+- **THEN** the dialog says the file is larger than 100 MB
+- **AND** no upload request is sent
+
+#### Scenario: Asked before replacing
+
+- **WHEN** the user uploads `cat.jpg` into a folder that has `cat.jpg`
+- **THEN** the panel asks "cat.jpg already exists in photos/. Replace it?" before any chunk is sent
+- **AND** **Replace** uploads it and the file has the new content
+
+#### Scenario: Continue after a reload
+
+- **WHEN** an upload of a 40 MB file stopped after 20 MB because the page was reloaded
+- **AND** the user opens **Upload file** in the same folder and picks the same file
+- **THEN** the progress starts at about 50%
+- **AND** only the remaining bytes are sent
+
+#### Scenario: Cannot be dismissed while sending
+
+- **WHEN** an upload is sending
+- **AND** the user presses Escape
+- **THEN** the dialog stays open and the upload continues
+
+### Requirement: Too many unfinished uploads view
+
+The view SHALL be titled "Too many unfinished uploads" and say "Discard one to upload <name>. To finish one, upload that file again into its folder." It SHALL list the unfinished uploads from `GET /api/upload`, most recent first. Each row SHALL show the file name (truncated in the middle so the extension stays visible, with the full path as its tooltip and accessible name), the folder on a second muted line (`/` for the served root), a thin progress bar with "<received> of <size>" and the relative time of the last progress (absolute time as a tooltip), and a **Discard** button in the secondary style, not the danger style.
+
+- **Discard** SHALL cancel that upload without a further question, remove the row, and move focus to the next row's **Discard**, or to **Upload** when no row is left. A failure SHALL show a message in that row and keep it.
+- **Upload** SHALL be disabled while 10 unfinished uploads remain and enabled after one is discarded; it SHALL start the chosen file's upload in the same panel. **Close**, the ✕ button and Escape SHALL close the dialog without uploading.
+- While the list loads, the view SHALL show "Loading unfinished uploads…". If the list comes back with fewer than 10 entries, the upload SHALL start without showing the view.
+- The list SHALL scroll inside the dialog when taller than about 60% of the viewport, keeping the title and the **Close** and **Upload** buttons visible. Below 768px the dialog SHALL be full width with 16px margins, and every button SHALL be at least 44px tall. It SHALL use the existing dialog, button and colour tokens in light and dark themes, and the folder listing's size and time formats.
+
+#### Scenario: Make room and upload
+
+- **WHEN** 10 unfinished uploads exist
+- **AND** the user picks `cat.jpg` in **Upload file**
+- **THEN** the view lists the 10 uploads and **Upload** is disabled
+- **AND** after **Discard** on one row, that row is gone, focus is on the next **Discard**, and **Upload** is enabled
+- **AND** **Upload** uploads `cat.jpg`
+
+#### Scenario: Long names on a phone
+
+- **WHEN** the view is shown at 390px wide with an upload named `scan-of-a-very-long-document-name-2026.pdf`
+- **THEN** the name is shortened in the middle and ends with `.pdf`
+- **AND** no part of the dialog is wider than the screen
+
+#### Scenario: Close without uploading
+
+- **WHEN** the view is shown
+- **AND** the user presses Escape
+- **THEN** the dialog closes and nothing is uploaded or discarded
+
+### Requirement: Dialog buttons: secondary left, primary right
+
+In every dialog with more than one button, the primary action (Create, Rename, Delete, Replace, Resume, Overwrite, Discard, Upload) SHALL be the last button, on the right, and the secondary actions (Cancel, Close, Keep editing) SHALL come before it. The button that takes focus when the dialog opens SHALL be the primary action when it is enabled.
+
+#### Scenario: Delete dialog
+
+- **WHEN** the user opens **Delete** for a file
+- **THEN** the buttons read **Cancel** then **Delete**, left to right
+- **AND** **Delete** keeps its danger style
+

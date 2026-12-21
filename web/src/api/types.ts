@@ -33,7 +33,25 @@ export interface ApiError {
     | 'not_a_repo'
     | 'unknown_ref'
     | 'blame_timeout'
+    | 'unauthorized'
+    | 'forbidden_origin'
+    | 'read_only'
+    | 'forbidden_path'
+    | 'conflict'
+    | 'exists'
+    | 'invalid_name'
   message: string
+}
+
+export interface Capabilities {
+  write: boolean
+}
+
+// What a successful PUT /raw/<path> answers, plus the new ETag header.
+export interface SaveResponse {
+  size: number
+  mtime: string
+  etag: string
 }
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError; status: number }

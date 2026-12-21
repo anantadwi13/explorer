@@ -9,6 +9,9 @@ import EmptyState from './EmptyState'
 import { formatSize, formatDate } from './format'
 import Timestamp from './Timestamp'
 import { errorMessage } from './errorMessage'
+import { useCapabilities } from '../capabilities/CapabilitiesContext'
+import ActionsMenu from './fsops/ActionsMenu'
+import { useFsRefresh } from './fsops/RefreshContext'
 import './FolderListing.css'
 
 type SortKey = 'name' | 'modified' | 'size'
@@ -30,12 +33,22 @@ export default function FolderListing({ path }: Props) {
 
   const loading = entries === null && error === null
 
+  // A create, rename or delete bumps the version; the listing is fetched again
+  // and keeps showing the old rows until the new ones arrive.
+  const { version } = useFsRefresh()
   useEffect(() => {
+    let cancelled = false
     api.tree(path).then((res) => {
-      if (res.ok) setEntries(res.data.entries)
-      else setError(res.error)
+      if (cancelled) return
+      if (res.ok) {
+        setEntries(res.data.entries)
+        setError(null)
+      } else setError(res.error)
     })
-  }, [path])
+    return () => {
+      cancelled = true
+    }
+  }, [path, version])
 
   const items = useMemo(() => {
     if (!entries) return []
@@ -162,9 +175,10 @@ interface RowProps {
 }
 
 function ListRow({ entry, parentPath }: RowProps) {
+  const { write } = useCapabilities()
   const entryPath = parentPath ? `${parentPath}/${entry.name}` : entry.name
   const href = entry.type === 'dir' ? `/view/${entryPath}/` : `/view/${entryPath}`
-  return (
+  const row = (
     <Link to={href} className="row">
       <span className="row-icon">{iconForFile(entry)}</span>
       <span className="row-name">
@@ -183,14 +197,23 @@ function ListRow({ entry, parentPath }: RowProps) {
       </span>
     </Link>
   )
+  if (!write) return row
+  // The menu button is the row link's sibling: a button inside a link is invalid.
+  return (
+    <div className="row-wrap">
+      {row}
+      <ActionsMenu path={entryPath} name={entry.name} isDir={entry.type === 'dir'} />
+    </div>
+  )
 }
 
 function TileItem({ entry, parentPath }: RowProps) {
+  const { write } = useCapabilities()
   const entryPath = parentPath ? `${parentPath}/${entry.name}` : entry.name
   const href = entry.type === 'dir' ? `/view/${entryPath}/` : `/view/${entryPath}`
   const folder = entry.type === 'dir'
   const image = !folder && isImage(entry)
-  return (
+  const tile = (
     <Link to={href} className={`tile${folder ? ' tile-folder' : ''}`}>
       <div className="tile-thumb">
         {image ? (
@@ -206,6 +229,13 @@ function TileItem({ entry, parentPath }: RowProps) {
         {entry.type === 'outside_link' ? 'points outside' : folder ? '' : formatSize(entry.size)}
       </div>
     </Link>
+  )
+  if (!write) return tile
+  return (
+    <div className="tile-wrap">
+      {tile}
+      <ActionsMenu path={entryPath} name={entry.name} isDir={folder} />
+    </div>
   )
 }
 

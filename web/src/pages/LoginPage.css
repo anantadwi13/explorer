@@ -1,0 +1,99 @@
+.login-page {
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.login-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.login-label {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+.login-field {
+  position: relative;
+  display: flex;
+}
+
+.login-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 48px 0 12px;
+  font: inherit;
+  font-size: 16px; /* avoids iOS zoom on focus */
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+/* Edge draws its own reveal eye in password fields; ours replaces it. */
+.login-input::-ms-reveal { display: none; }
+
+.login-reveal {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--fg-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  cursor: pointer;
+}
+
+.login-reveal:hover,
+.login-reveal:focus-visible { color: var(--fg); }
+
+.login-error {
+  min-height: 20px;
+  margin: 0;
+  font-size: 13px;
+  color: #c0392b;
+}
+
+[data-theme="dark"] .login-error { color: #ff7b6b; }
+
+.login-submit {
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent-fg);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius);
+}
+
+.login-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

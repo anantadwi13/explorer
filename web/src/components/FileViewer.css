@@ -229,3 +229,8 @@
     justify-content: center;
   }
 }
+
+.file-head-actions .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

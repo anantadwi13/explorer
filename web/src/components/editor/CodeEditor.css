@@ -1,0 +1,27 @@
+/* The box has no fixed height: it ends at the last line, like the read-only
+   code view, and the page scrolls for long files. CodeMirror still renders
+   only the lines near the viewport. Font size and row height match
+   `.code-block` in FileViewer.css (13px / 20px), set in the editor theme. */
+.code-editor {
+  min-width: 0;
+}
+.code-editor .cm-editor {
+  cursor: text;
+}
+/* No rubber-band stretch sideways: it distorts the pinned gutter (same as
+   `.code-block.wrap-off`). The gutter paints 3px to its left (see the theme)
+   so no seam shows at the left edge when scrolled fully left. */
+.code-editor .cm-scroller {
+  overscroll-behavior-x: none;
+}
+
+/* iOS Safari zooms the page when a text field below 16px is focused, and the
+   viewport meta tag must stay as it is. So on iOS only the editor text is
+   16px; the gutter takes the same size and row height so line numbers stay
+   aligned with their lines. Other touch devices (Android) keep 13px / 20px. */
+@supports (-webkit-touch-callout: none) {
+  .code-editor .cm-content,
+  .code-editor .cm-gutters { font-size: 16px; }
+  .code-editor .cm-line,
+  .code-editor .cm-gutterElement { line-height: 24px; }
+}

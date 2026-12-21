@@ -1,6 +1,7 @@
 import type {
   ApiResult,
   BlameResponse,
+  Capabilities,
   GitCommit,
   GitCommits,
   GitInfo,
@@ -9,8 +10,10 @@ import type {
   GitRefs,
   GitStatus,
   MetaResponse,
+  SaveResponse,
   TreeResponse,
 } from './types'
+import { rawFetch } from './session'
 
 // Inline preview cap mirrors `inlineSizeCap` in internal/server/api.go and
 // the `Inline render size cap falls through to non-previewable` requirement
@@ -18,10 +21,33 @@ import type {
 // show the "too large" placeholder without a /raw/ fetch.
 export const INLINE_CAP = 5 * 1024 * 1024
 
+// login sends the password; on success the server sets the session cookie.
+// A wrong password is an `unauthorized` result and does NOT redirect.
+export async function login(password: string): Promise<ApiResult<null>> {
+  let resp: Response
+  try {
+    resp = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    })
+  } catch (e) {
+    return { ok: false, status: 0, error: { error: 'internal_error', message: String(e) } }
+  }
+  if (resp.ok) return { ok: true, data: null }
+  let error
+  try {
+    error = await resp.json()
+  } catch {
+    error = { error: 'internal_error', message: resp.statusText }
+  }
+  return { ok: false, status: resp.status, error }
+}
+
 async function apiGet<T>(url: string): Promise<ApiResult<T>> {
   let resp: Response
   try {
-    resp = await fetch(url)
+    resp = await rawFetch(url)
   } catch (e) {
     return {
       ok: false,
@@ -42,6 +68,42 @@ async function apiGet<T>(url: string): Promise<ApiResult<T>> {
 
   const data = await resp.json() as T
   return { ok: true, data }
+}
+
+export function getCapabilities(): Promise<ApiResult<Capabilities>> {
+  return apiGet<Capabilities>('/api/capabilities')
+}
+
+// saveFile replaces a text file's content: PUT /raw/<path> with the ETag of the
+// version being edited (or `*` to overwrite whatever is there). It uses plain
+// fetch rather than rawFetch: a 401 must not redirect to the login screen,
+// because that would throw away the text being saved.
+export async function saveFile(
+  path: string,
+  text: string,
+  ifMatch: string,
+): Promise<ApiResult<SaveResponse>> {
+  let resp: Response
+  try {
+    resp = await fetch(rawUrl(path), {
+      method: 'PUT',
+      headers: { 'If-Match': ifMatch, 'Content-Type': 'text/plain; charset=utf-8' },
+      body: new TextEncoder().encode(text),
+    })
+  } catch (e) {
+    return { ok: false, status: 0, error: { error: 'internal_error', message: String(e) } }
+  }
+  if (!resp.ok) {
+    let error
+    try {
+      error = await resp.json()
+    } catch {
+      error = { error: 'internal_error', message: resp.statusText }
+    }
+    return { ok: false, status: resp.status, error }
+  }
+  const body = (await resp.json()) as { size: number; mtime: string }
+  return { ok: true, data: { size: body.size, mtime: body.mtime, etag: resp.headers.get('ETag') ?? '' } }
 }
 
 export function tree(path: string): Promise<ApiResult<TreeResponse>> {

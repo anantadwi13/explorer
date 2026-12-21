@@ -1,0 +1,8 @@
+.editor-error {
+  padding: 10px 14px;
+  border: 1px solid var(--color-diff-del-fg);
+  border-radius: var(--radius);
+  background: var(--color-diff-del-bg);
+  color: var(--fg);
+  font-size: 13px;
+}

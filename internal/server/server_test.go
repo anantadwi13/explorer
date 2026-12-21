@@ -321,8 +321,9 @@ func TestRawPNG(t *testing.T) {
 		t.Errorf("expected image/png Content-Type, got %s", ct)
 	}
 	if w.Header().Get("Content-Disposition") != "" {
-		t.Error("raw endpoint should not set Content-Disposition")
+		t.Error("raw endpoint should not set Content-Disposition for images")
 	}
+	assertRawHardening(t, w.Header())
 }
 
 func TestRawDotDotRejected(t *testing.T) {
