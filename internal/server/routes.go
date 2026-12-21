@@ -18,6 +18,10 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/delete", s.handleDelete)
 	s.mux.HandleFunc("/api/count", s.handleCount)
 
+	// resumable upload (write mode only, like the routes above).
+	s.mux.HandleFunc("/api/upload", s.handleUpload)
+	s.mux.HandleFunc("/api/upload/", s.handleUploadID)
+
 	// git-reader endpoints — all exact-match, all JSON, all read-only.
 	s.mux.HandleFunc("/api/git/info", s.handleGitInfo)
 	s.mux.HandleFunc("/api/git/refs", s.handleGitRefs)

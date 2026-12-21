@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import './Dialog.css'
 
@@ -8,6 +8,8 @@ export interface DialogAction {
   danger?: boolean
   disabled?: boolean
   onClick: () => void
+  // To move focus to this button later.
+  buttonRef?: Ref<HTMLButtonElement>
 }
 
 interface DialogProps {
@@ -19,11 +21,15 @@ interface DialogProps {
   onEscape: () => void
   // `alertdialog` (default) for questions that need an answer, `dialog` for forms.
   role?: 'dialog' | 'alertdialog'
-  // The first action button takes focus on open unless the content (a text
+  // The primary action button (else the first) takes focus on open unless the content (a text
   // field) takes it itself.
   focusFirstAction?: boolean
   // Enter inside the content runs this (a form's default action).
   onSubmit?: () => void
+  // Extra class on the dialog box (a wider box that scrolls its content).
+  className?: string
+  // A control at the end of the title row (a close button).
+  headerAction?: ReactNode
 }
 
 // A modal dialog: it moves focus in on open, closes on Escape (capture phase,
@@ -38,10 +44,17 @@ export default function Dialog({
   role = 'alertdialog',
   focusFirstAction = true,
   onSubmit,
+  className,
+  headerAction,
 }: DialogProps) {
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
-  const first = useRef<HTMLButtonElement>(null)
+  const first = useRef<HTMLButtonElement | null>(null)
+  // Initial focus: the primary action when it is enabled, else the first button.
+  const focusIdx = Math.max(
+    0,
+    actions.findIndex((a) => a.primary && !a.disabled),
+  )
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
@@ -90,21 +103,32 @@ export default function Dialog({
     <div className="dialog-scrim">
       <div
         ref={box}
-        className="dialog"
+        className={className ? `dialog ${className}` : 'dialog'}
         role={role}
         aria-modal="true"
         aria-labelledby={`${id}-title`}
         aria-describedby={message ? `${id}-msg` : undefined}
         onKeyDown={onKeyDown}
       >
-        <h2 id={`${id}-title`}>{title}</h2>
+        {headerAction ? (
+          <div className="dialog-head">
+            <h2 id={`${id}-title`}>{title}</h2>
+            {headerAction}
+          </div>
+        ) : (
+          <h2 id={`${id}-title`}>{title}</h2>
+        )}
         {message && <p id={`${id}-msg`}>{message}</p>}
         {children}
         <div className="dialog-actions">
           {actions.map((a, i) => (
             <button
               key={a.label}
-              ref={i === 0 ? first : undefined}
+              ref={(el) => {
+                if (i === focusIdx) first.current = el
+                if (typeof a.buttonRef === 'function') a.buttonRef(el)
+                else if (a.buttonRef) a.buttonRef.current = el
+              }}
               className={`btn${a.primary ? ' primary' : ''}${a.danger ? ' danger' : ''}`}
               disabled={a.disabled}
               onClick={a.onClick}

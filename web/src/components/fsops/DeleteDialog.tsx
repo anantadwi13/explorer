@@ -75,8 +75,8 @@ export default function DeleteDialog({ path, name, isDir, onClose }: Props) {
       onEscape={onClose}
       onSubmit={() => void submit()}
       actions={[
-        { label: 'Delete', primary: true, danger: true, disabled: !matches || busy, onClick: () => void submit() },
         { label: 'Cancel', onClick: onClose },
+        { label: 'Delete', primary: true, danger: true, disabled: !matches || busy, onClick: () => void submit() },
       ]}
     >
       <div className="dialog-field">

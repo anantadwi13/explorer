@@ -27,7 +27,7 @@ The rule for all of it: **if there is a password, everything needs login.** A pl
    - No writes inside `.git/`.
    - Specs and README must stop saying "read-only" without "by default".
 3. **File management** — done; archived as `openspec/changes/archive/2026-12-20-write-mode-file-management/`, spec in `openspec/specs/write-mode/spec.md` (endpoints `POST /api/create`, `/api/rename`, `/api/delete`, `GET /api/count`).
-4. **Upload**
+4. **Upload** — done; archived as `openspec/changes/archive/2026-12-21-write-mode-upload/`, spec in `openspec/specs/write-mode/spec.md`. Decisions kept below for reference.
    - Up to 100 MB per file.
    - Resumable: start (name, size) → upload id; send chunks with offsets; ask how much arrived; finish renames into place. After a reload the user picks the same file again and it continues.
    - Unfinished uploads live in `<served dir>/.explorer/uploads/` and are deleted after one day. `.explorer/` is created on the first upload only, with a `.explorer/.gitignore` containing `*` so git ignores the whole folder without touching the user's own `.gitignore`.

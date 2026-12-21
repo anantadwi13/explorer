@@ -208,6 +208,7 @@ export default function EditSession({ path, filename, initial, etag, wrap, onSav
           title="File changed on disk"
           message="This file changed on disk since you opened it."
           actions={[
+            { label: 'Cancel', onClick: () => setConflict(false) },
             {
               label: 'Overwrite',
               primary: true,
@@ -216,7 +217,6 @@ export default function EditSession({ path, filename, initial, etag, wrap, onSav
                 void save('*')
               },
             },
-            { label: 'Cancel', onClick: () => setConflict(false) },
           ]}
           onEscape={() => setConflict(false)}
         />
@@ -227,18 +227,18 @@ export default function EditSession({ path, filename, initial, etag, wrap, onSav
           message="You have unsaved changes in this file."
           actions={[
             {
+              label: 'Keep editing',
+              onClick: () => {
+                setConfirmClose(false)
+                if (blocker.state === 'blocked') blocker.reset()
+              },
+            },
+            {
               label: 'Discard',
               primary: true,
               onClick: () => {
                 if (blocker.state === 'blocked') blocker.proceed()
                 else onClose()
-              },
-            },
-            {
-              label: 'Keep editing',
-              onClick: () => {
-                setConfirmClose(false)
-                if (blocker.state === 'blocked') blocker.reset()
               },
             },
           ]}

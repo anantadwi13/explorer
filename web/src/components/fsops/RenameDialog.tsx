@@ -48,8 +48,8 @@ export default function RenameDialog({ path, name, isDir, onClose }: Props) {
       onEscape={onClose}
       onSubmit={() => void submit()}
       actions={[
-        { label: 'Rename', primary: true, disabled: busy || value === '', onClick: () => void submit() },
         { label: 'Cancel', onClick: onClose },
+        { label: 'Rename', primary: true, disabled: busy || value === '', onClick: () => void submit() },
       ]}
     >
       <div className="dialog-field">

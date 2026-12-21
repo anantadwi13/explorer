@@ -168,7 +168,39 @@ func (s *Server) parentOf(rel string) (realRel string, err *saveError) {
 	if hasGitSegment(pr) {
 		return "", errGitPath()
 	}
-	return filepath.Join(pr, base), nil
+	target := filepath.Join(pr, base)
+	if isReservedRel(target) {
+		return "", errReservedPath()
+	}
+	return target, nil
+}
+
+// newEntryTarget applies the rules every new entry follows (create, upload):
+// path syntax, `.git` and `.explorer` on the request path, name rules on the
+// last segment, then parent resolution with the same rules on its real path.
+// It returns the normalised path and the real path for os.Root.
+func (s *Server) newEntryTarget(reqPath string) (rel, target string, e *saveError) {
+	rel, e = normRel(reqPath)
+	if e != nil {
+		return "", "", e
+	}
+	if hasGitSegment(rel) {
+		return "", "", errGitPath()
+	}
+	if isReservedRel(rel) {
+		return "", "", errReservedPath()
+	}
+	if e := checkName(path.Base(rel)); e != nil || rel == "" {
+		if e == nil {
+			e = checkName("")
+		}
+		return "", "", e
+	}
+	target, e = s.parentOf(rel)
+	if e != nil {
+		return "", "", e
+	}
+	return rel, target, nil
 }
 
 type pathReq struct {
@@ -191,23 +223,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 		fsErr(errKindBadRequest, `body must be {"path": ..., "type": "file" or "folder"}`, http.StatusBadRequest).write(w)
 		return
 	}
-	rel, e := normRel(*req.Path)
-	if e != nil {
-		e.write(w)
-		return
-	}
-	if hasGitSegment(rel) {
-		errGitPath().write(w)
-		return
-	}
-	if e := checkName(path.Base(rel)); e != nil || rel == "" {
-		if e == nil {
-			e = checkName("")
-		}
-		e.write(w)
-		return
-	}
-	target, e := s.parentOf(rel)
+	rel, target, e := s.newEntryTarget(*req.Path)
 	if e != nil {
 		e.write(w)
 		return
@@ -268,6 +284,10 @@ func (s *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 		errGitPath().write(w)
 		return
 	}
+	if isReservedRel(rel) {
+		errReservedPath().write(w)
+		return
+	}
 	name := *req.Name
 	if e := checkName(name); e != nil {
 		e.write(w)
@@ -283,6 +303,10 @@ func (s *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 		newRel = name
 	}
 	dst := filepath.Join(filepath.Dir(src), name)
+	if isReservedRel(dst) {
+		errReservedPath().write(w)
+		return
+	}
 
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -341,6 +365,10 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 		errGitPath().write(w)
 		return
 	}
+	if isReservedRel(rel) {
+		errReservedPath().write(w)
+		return
+	}
 	target, e := s.parentOf(rel)
 	if e != nil {
 		e.write(w)
@@ -380,9 +408,17 @@ func (s *Server) handleCount(w http.ResponseWriter, r *http.Request) {
 		e.write(w)
 		return
 	}
+	if isReservedRel(rel) {
+		errReservedPath().write(w)
+		return
+	}
 	res, err := s.resolver.Resolve(rel)
 	if err != nil {
 		mapFsError(err).write(w)
+		return
+	}
+	if s.isReservedAbs(res.AbsPath) {
+		errReservedPath().write(w)
 		return
 	}
 	if !res.Info.IsDir() {
@@ -401,6 +437,13 @@ func (s *Server) handleCount(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 			return nil // an unreadable subfolder is skipped
+		}
+		if start == "." && strings.EqualFold(p, reservedName) {
+			// explorer's own folder is not the user's content
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		if d.IsDir() {
 			return nil

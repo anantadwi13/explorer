@@ -50,6 +50,9 @@ func hasGitSegment(p string) bool {
 // `.git`, the file's kind and If-Match. It runs again under the save lock,
 // after the body has been read.
 func (s *Server) checkSave(reqPath, ifMatch string) (*resolver.Result, *saveError) {
+	if isReservedRel(reqPath) {
+		return nil, errReservedPath()
+	}
 	res, err := s.resolver.Resolve(reqPath)
 	if err != nil {
 		var re *resolver.ResolveError
@@ -73,6 +76,9 @@ func (s *Server) checkSave(reqPath, ifMatch string) (*resolver.Result, *saveErro
 	}
 	if hasGitSegment(reqPath) || hasGitSegment(rel) {
 		return nil, &saveError{errKindForbiddenPath, "files inside .git cannot be changed", http.StatusForbidden}
+	}
+	if isReservedRel(rel) {
+		return nil, errReservedPath()
 	}
 
 	if k := fileKind(mime.Detect(res.AbsPath)); k != "text" && k != "markdown" {

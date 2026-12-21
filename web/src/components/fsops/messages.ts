@@ -8,11 +8,15 @@ export function fsErrorMessage(error: ApiError): string {
     case 'invalid_name':
       return error.message || 'That name is not allowed.'
     case 'forbidden_path':
-      return 'Files inside .git cannot be changed.'
+      return error.message.includes('.explorer')
+        ? 'The .explorer folder is reserved for explorer.'
+        : 'Files inside .git cannot be changed.'
     case 'not_found':
       return 'That item no longer exists. It may have been changed elsewhere.'
     case 'not_regular':
       return 'The folder is not available.'
+    case 'too_large':
+      return 'That file is larger than 100 MB.'
     case 'outside_root':
       return 'That path leads outside the served folder.'
     case 'permission_denied':

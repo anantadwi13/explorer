@@ -40,15 +40,24 @@ func (s *Server) handleTree(w http.ResponseWriter, r *http.Request) {
 	reqPath := r.URL.Query().Get("path")
 	reqPath = strings.TrimPrefix(reqPath, "/")
 
+	if isReservedRel(reqPath) {
+		errReservedPath().write(w)
+		return
+	}
 	res, err := s.resolver.Resolve(reqPath)
 	if err != nil {
 		writeResolveError(w, err)
+		return
+	}
+	if s.isReservedAbs(res.AbsPath) {
+		errReservedPath().write(w)
 		return
 	}
 	if !res.Info.IsDir() {
 		writeError(w, "not_regular", "path is not a directory", http.StatusBadRequest)
 		return
 	}
+	atRoot := res.AbsPath == s.root
 
 	entries, err := os.ReadDir(res.AbsPath)
 	if err != nil {
@@ -59,6 +68,9 @@ func (s *Server) handleTree(w http.ResponseWriter, r *http.Request) {
 	var dirs, files []treeEntry
 	for _, e := range entries {
 		name := e.Name()
+		if atRoot && strings.EqualFold(name, reservedName) {
+			continue
+		}
 		entryPath := filepath.Join(res.AbsPath, name)
 
 		// Resolve symlinks for each entry.
@@ -130,9 +142,17 @@ func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if isReservedRel(reqPath) {
+		errReservedPath().write(w)
+		return
+	}
 	res, err := s.resolver.Resolve(reqPath)
 	if err != nil {
 		writeResolveError(w, err)
+		return
+	}
+	if s.isReservedAbs(res.AbsPath) {
+		errReservedPath().write(w)
 		return
 	}
 	if res.Info.IsDir() {

@@ -84,9 +84,17 @@ func (s *Server) handleRaw(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if isReservedRel(reqPath) {
+		errReservedPath().write(w)
+		return
+	}
 	res, err := s.resolver.Resolve(reqPath)
 	if err != nil {
 		writeResolveError(w, err)
+		return
+	}
+	if s.isReservedAbs(res.AbsPath) {
+		errReservedPath().write(w)
 		return
 	}
 	if res.Info.IsDir() {

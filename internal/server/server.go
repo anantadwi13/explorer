@@ -17,10 +17,11 @@ type Server struct {
 	root     string
 	resolver *resolver.Resolver
 	mux      *http.ServeMux
-	auth     *auth.Auth // nil when no password is configured
-	write    bool       // write mode: files can be changed
-	writeMu  sync.Mutex // one change (save, create, rename, delete) at a time
-	fsRoot   *os.Root   // the served root, opened for changes; nil without write mode
+	auth     *auth.Auth   // nil when no password is configured
+	write    bool         // write mode: files can be changed
+	writeMu  sync.Mutex   // one change (save, create, rename, delete, upload finish) at a time
+	fsRoot   *os.Root     // the served root, opened for changes; nil without write mode
+	uploads  *uploadStore // unfinished-upload bookkeeping; nil without write mode
 }
 
 type config struct {
@@ -29,6 +30,9 @@ type config struct {
 	failDelay time.Duration
 	hasDelay  bool
 	clock     func() time.Time
+
+	uploadClock func() time.Time // expiry clock of unfinished uploads
+	sweepEvery  time.Duration    // interval of the expiry sweep
 }
 
 // Option configures a Server.
@@ -53,6 +57,17 @@ func WithFailDelay(d time.Duration) Option {
 // WithClock overrides the clock used for session expiry (for tests).
 func WithClock(now func() time.Time) Option {
 	return func(c *config) { c.clock = now }
+}
+
+// WithUploadClock overrides the clock the expiry of unfinished uploads is
+// measured against (for tests).
+func WithUploadClock(now func() time.Time) Option {
+	return func(c *config) { c.uploadClock = now }
+}
+
+// WithSweepInterval overrides the hour between expiry checks (for tests).
+func WithSweepInterval(d time.Duration) Option {
+	return func(c *config) { c.sweepEvery = d }
 }
 
 // New creates a Server that serves the directory at root. Without options
@@ -89,11 +104,16 @@ func New(root string, opts ...Option) *Server {
 	}
 	s.mux = http.NewServeMux()
 	s.registerRoutes()
+	if s.write {
+		s.uploads = newUploadStore(&cfg)
+		s.startUploadSweeper()
+	}
 	return s
 }
 
 // Close releases the handle on the served folder that write mode keeps open.
 func (s *Server) Close() error {
+	s.stopUploadSweeper()
 	if s.fsRoot == nil {
 		return nil
 	}
@@ -115,8 +135,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// The same for the file-management routes.
-	if !s.write && isFsopsPath(p) {
+	// The same for the file-management and upload routes.
+	if !s.write && (isFsopsPath(p) || isUploadPath(p)) {
 		writeError(w, errKindReadOnly, "the server is read-only; start it with --write to change files", http.StatusForbidden)
 		return
 	}
