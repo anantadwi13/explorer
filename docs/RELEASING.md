@@ -1,7 +1,7 @@
 # Releasing explorer
 
 Maintainer-facing notes for the prebuilt-binary release pipeline. Users do
-not need to read this; see the README's "Install" section instead.
+not need to read this; see [install.md](install.md) instead.
 
 ## Triggering a release
 
