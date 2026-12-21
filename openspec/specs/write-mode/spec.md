@@ -42,7 +42,7 @@ The server SHALL expose `GET /api/capabilities`, answering `{"write": <bool>}` w
 In write mode, `PUT /raw/<path>` SHALL replace the whole content of an existing file with the request body. It SHALL apply these checks in order and answer the first that fails, without modifying anything:
 
 1. The path resolves through the `path-resolver` capability to an existing regular file (its errors as for `GET`; a directory is `not_regular`).
-2. Neither the request path nor the resolved path relative to the served root has a segment equal to `.git`, compared case-insensitively → HTTP 403 `forbidden_path`.
+2. Neither the request path nor the resolved path relative to the served root has a segment that names `.git` (see "Names and paths for file management") → HTTP 403 `forbidden_path`.
 3. The current file's kind is `text` or `markdown` → otherwise HTTP 400 `bad_request`.
 4. An `If-Match` header is present → otherwise HTTP 400 `bad_request`.
 5. `If-Match` is `*` or equals the file's current `ETag` as `GET /raw/<path>` would send it → otherwise HTTP 412 `conflict`.
@@ -150,10 +150,12 @@ Every file-management request SHALL name entries by a slash-separated path relat
 
 - an absolute path, or any segment that is empty, `.` or `..`, with `outside_root`;
 - the served root itself as the entry to rename or delete, with `forbidden_path`;
-- any path with a segment equal to `.git` in any letter case, with `forbidden_path`;
-- a parent folder whose real path (after following symlinks) contains a `.git` segment, with `forbidden_path`.
+- any path with a segment that names `.git`, with `forbidden_path`;
+- a parent folder whose real path (after following symlinks) contains a segment that names `.git`, with `forbidden_path`.
 
-A new name (the last segment of a create path, or the `name` of a rename) SHALL be refused with `invalid_name` when it is empty, `.` or `..`, contains `/`, `\` or a NUL byte, is longer than 255 bytes, is not valid UTF-8, or equals `.git` in any letter case. Names with spaces, non-ASCII letters and a leading dot SHALL be allowed.
+A segment names `.git` when, after removing the code points HFS+ ignores (U+200C–U+200F, U+202A–U+202E, U+206A–U+206F, U+FEFF), cutting it at the first `:` (a Windows stream) and removing trailing dots and spaces, it equals `.git` in any letter case, or is `git~` followed by one or more digits (a Windows 8.3 short name). These are the names that open `.git` on some supported file system; they are refused on every system, so the rules do not depend on where explorer runs.
+
+A new name (the last segment of a create path, or the `name` of a rename) SHALL be refused with `invalid_name` when it is empty, `.` or `..`, contains `/`, `\` or a NUL byte, is longer than 255 bytes, is not valid UTF-8, or names `.git`. Names with spaces, non-ASCII letters and a leading dot SHALL be allowed.
 
 All changes SHALL be made through an `os.Root` opened at the served root, so no path component, symlink or concurrent change can make the server create, rename or delete anything outside the served root.
 

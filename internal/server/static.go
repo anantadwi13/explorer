@@ -9,6 +9,14 @@ import (
 )
 
 func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
+	// The SPA shell and its assets are only ever read. Without this, any
+	// other method got index.html with 200, also for a request such as
+	// PUT /raw/../x whose path is cleaned out of /raw/ by the mux.
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		writeError(w, errKindBadRequest, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	dist, err := fs.Sub(ui.FS, "dist")
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)

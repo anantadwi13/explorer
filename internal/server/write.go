@@ -36,10 +36,11 @@ func (e *saveError) write(w http.ResponseWriter) {
 	writeError(w, e.kind, e.message, e.status)
 }
 
-// hasGitSegment reports whether a slash-separated path has a `.git` segment.
+// hasGitSegment reports whether a slash-separated path has a segment that
+// names `.git` (see isGitSegment).
 func hasGitSegment(p string) bool {
 	for _, seg := range strings.Split(filepath.ToSlash(p), "/") {
-		if strings.EqualFold(seg, ".git") {
+		if isGitSegment(seg) {
 			return true
 		}
 	}

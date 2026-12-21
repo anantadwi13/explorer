@@ -162,7 +162,7 @@ EXPLORER_PASSWORD='a-long-passphrase' explorer . --host 0.0.0.0
 explorer . --write
 ```
 
-With `EXPLORER_PASSWORD` set, every API and `/raw/` request needs a login session; the page shell itself stays public because it contains no file data. An empty value counts as unset (no login). Prefer a long password: wrong guesses are slowed to about one per second for everyone together, which makes guessing slow but not impossible. The password is read from the environment (never a flag, so it stays out of the process list) and is never printed. Sessions live in memory and end when the server restarts. With a password, the startup output looks like this:
+With `EXPLORER_PASSWORD` set, every API and `/raw/` request needs a login session; the page shell itself stays public because it contains no file data. An empty value counts as unset (no login); any other value must be at least 10 characters, or `explorer` refuses to start. Prefer a long password: wrong guesses are slowed to about one per second per client address (an IPv4 address or an IPv6 /64), which makes guessing slow but not impossible, and a flood of wrong guesses from one address does not delay logins from others. The password is read from the environment (never a flag, so it stays out of the process list) and is never printed. Sessions live in memory and end when the server restarts. With a password, the startup output looks like this:
 
 ```
 explorer (playground build — password login, no audit; do not expose publicly)
@@ -192,7 +192,7 @@ What saving does and does not do:
 - If the file changed on disk after you pressed **Edit**, saving shows "This file changed on disk since you opened it." with **Overwrite** and **Cancel** instead of replacing it silently.
 - A leading byte-order mark is kept. Line endings are kept as one kind: a file with at least as many CRLF as bare LF is saved with CRLF everywhere, otherwise with LF everywhere, so a file with mixed line endings comes out uniform.
 - The rename gives the file a new inode: hard links to it stop sharing its content, and the file becomes owned by the user running `explorer`.
-- Nothing inside a `.git` folder can be written.
+- Nothing inside a `.git` folder can be written. Names that other file systems treat as `.git` (such as `.git.` or `GIT~1` on Windows) are refused too.
 - Leaving the editor with unsaved changes asks "Discard changes?"; closing or reloading the tab triggers the browser's own warning.
 
 #### New files and folders, rename, delete
@@ -239,7 +239,7 @@ explorer serving /home/alice/docs
 
 | Environment variable | Description |
 |----------------------|-------------|
-| `EXPLORER_PASSWORD` | When non-empty, require this password to log in before any file or API request is served. Unset or empty means no login. |
+| `EXPLORER_PASSWORD` | When non-empty, require this password to log in before any file or API request is served; at least 10 characters. Unset or empty means no login. |
 
 ## Features
 
@@ -272,9 +272,10 @@ The git surface is **read-only**: no `checkout`, `commit`, `stage`, `fetch`, `pu
 `explorer` is designed for trusted, local use:
 
 - **Read-only by default.** Without `--write` the only way a request could change a file, `PUT /raw/<path>`, answers `403 read_only` and the binary never modifies the served tree. With `--write` a login is always required, saves must pass the same `Origin` check and carry the ETag of the version being replaced, and nothing inside `.git/` can be written. Creating, renaming and deleting (`POST /api/create|rename|delete`) follow the same rules: login, `Origin` check, JSON bodies of at most 4 KB, and every change made through `os.Root` inside the served folder. Uploads (`/api/upload`) follow them too, take chunks of at most 8 MiB, keep their data in a private `.explorer/` folder that is hidden and unreadable through the API, and never replace anything but a regular file.
+- **Write mode trusts whoever logs in.** `explorer` never runs any file it serves or writes. But anyone with the password or a session can change, add or replace any file in the served folder outside `.git/` and `.explorer/`, including scripts and their permission bits (an uploaded replacement keeps the old file's execute bit). So they can change what happens the next time you, a cron job, CI or your editor runs something from that folder: `./run.sh`, `make`, `npm run`, `.envrc`, or `.bashrc` if you serve your home folder. Treat the write-mode password like a login to your machine, and serve only the folder you mean to edit.
 - **Loopback by default.** `--host` defaults to `127.0.0.1`, so out of the box only your own machine can reach it.
 - **Path-traversal containment.** Every path-accepting endpoint resolves the request relative to the served root, rejects `..` and absolute paths, and follows symlinks only if the resolved target stays inside the root. Symlinks pointing outside the root are silently dropped from listings and return `400 outside_root` when accessed directly.
-- **Optional password.** Without `EXPLORER_PASSWORD` there is no authentication at all and no per-file ACL. With it, a single shared password gates every `/api/` and `/raw/` route; the session cookie is `HttpOnly` and `SameSite=Strict`, failed logins are slowed globally, and non-`GET` requests from another origin are refused.
+- **Optional password.** Without `EXPLORER_PASSWORD` there is no authentication at all and no per-file ACL. With it, a single shared password gates every `/api/` and `/raw/` route; the session cookie is `HttpOnly` and `SameSite=Strict`, failed logins are slowed per client address, and non-`GET` requests from another origin are refused.
 - **Plain HTTP.** The password and the session cookie travel unencrypted. That is fine on a trusted home network and not fine on public Wi-Fi; there is no TLS yet.
 - **`/raw/` is sandboxed.** Every `/raw/` response carries `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`, and HTML, XHTML, SVG and XML files are sent as downloads (`Content-Disposition: attachment`). Opening such a file's `/raw/` address directly therefore downloads it instead of rendering it; the in-app viewer still shows its source.
 

@@ -68,7 +68,7 @@ func (s *Server) handleTree(w http.ResponseWriter, r *http.Request) {
 	var dirs, files []treeEntry
 	for _, e := range entries {
 		name := e.Name()
-		if atRoot && strings.EqualFold(name, reservedName) {
+		if atRoot && isReservedSegment(name) {
 			continue
 		}
 		entryPath := filepath.Join(res.AbsPath, name)

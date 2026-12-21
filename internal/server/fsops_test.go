@@ -192,6 +192,62 @@ func TestNothingInsideGit(t *testing.T) {
 	}
 }
 
+// Names that open .git or .explorer on Windows (trailing dots and spaces,
+// streams, 8.3 short names) or on HFS+ (ignored invisible code points) are
+// refused on every system.
+var gitLookalikes = []string{".git.", ".git ", ".GIT. .", ".git::$INDEX_ALLOCATION", ".git:x", "GIT~1", "git~12", ".g\u200cit", "\u200e.git\ufeff"}
+var explorerLookalikes = []string{".explorer.", ".EXPLORER ", ".explorer::$DATA", "EXPLOR~1", ".expl\u200dorer"}
+
+func TestGitLookalikeNamesRefused(t *testing.T) {
+	srv, root, c, _ := newFsServer(t)
+	for _, n := range gitLookalikes {
+		assertStatusKind(t, post(srv, c, "/api/rename", jsonBody("path", "notes.txt", "name", n)), 400, "invalid_name")
+		assertStatusKind(t, post(srv, c, "/api/create", jsonBody("path", "docs/"+n, "type", "folder")), 403, "forbidden_path")
+		assertStatusKind(t, post(srv, c, "/api/create", jsonBody("path", n+"/hooks", "type", "folder")), 403, "forbidden_path")
+		assertStatusKind(t, post(srv, c, "/api/upload", startBody("docs/"+n, 3, false)), 403, "forbidden_path")
+		if exists(filepath.Join(root, "docs", n)) {
+			t.Errorf("%q was created", n)
+		}
+	}
+	// An entry with such a name that is already there (on Linux it is an
+	// ordinary file) cannot be changed either, so the rule is the same on
+	// every system.
+	os.WriteFile(filepath.Join(root, ".git."), []byte("x"), 0o644)
+	assertStatusKind(t, post(srv, c, "/api/delete", jsonBody("path", ".git.", "confirm", ".git.")), 403, "forbidden_path")
+	assertStatusKind(t, post(srv, c, "/api/rename", jsonBody("path", ".git.", "name", "y")), 403, "forbidden_path")
+	if !exists(filepath.Join(root, ".git.")) {
+		t.Error(".git. was removed")
+	}
+}
+
+func TestExplorerLookalikeNamesRefusedAtRoot(t *testing.T) {
+	srv, root, c, _ := newFsServer(t)
+	for _, n := range explorerLookalikes {
+		assertStatusKind(t, post(srv, c, "/api/rename", jsonBody("path", "notes.txt", "name", n)), 403, "forbidden_path")
+		assertStatusKind(t, post(srv, c, "/api/create", jsonBody("path", n, "type", "folder")), 403, "forbidden_path")
+		assertStatusKind(t, post(srv, c, "/api/upload", startBody(n+"/uploads/x.json", 3, false)), 403, "forbidden_path")
+		if exists(filepath.Join(root, n)) {
+			t.Errorf("%q was created", n)
+		}
+	}
+	// deeper down they are ordinary names, like .explorer itself
+	if w := post(srv, c, "/api/create", jsonBody("path", "docs/.explorer.", "type", "file")); w.Code != 201 {
+		t.Errorf("docs/.explorer.: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestLookalikeLikeNamesStillAllowed(t *testing.T) {
+	srv, root, c, _ := newFsServer(t)
+	for _, n := range []string{"git~", "git~x", "git~1a", ".gitx", "x.git.", ".explorers", "explor~", "a:b.txt"} {
+		if w := post(srv, c, "/api/create", jsonBody("path", "docs/"+n, "type", "file")); w.Code != 201 {
+			t.Errorf("%q: %d %s", n, w.Code, w.Body.String())
+		}
+		if !exists(filepath.Join(root, "docs", n)) {
+			t.Errorf("%q not created", n)
+		}
+	}
+}
+
 func TestSymlinkIntoGitAsParent(t *testing.T) {
 	srv, root, c, _ := newFsServer(t)
 	os.MkdirAll(filepath.Join(root, ".git", "hooks"), 0o755)

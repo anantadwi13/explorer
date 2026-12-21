@@ -11,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/anantadwi13/explorer/internal/server"
 	"github.com/anantadwi13/explorer/internal/server/auth"
@@ -21,6 +22,16 @@ const (
 	playgroundBannerPassword = "explorer (playground build — password login, no audit; do not expose publicly)"
 
 	passwordEnv = "EXPLORER_PASSWORD"
+
+	// minPasswordLen is the fewest characters EXPLORER_PASSWORD may have.
+	minPasswordLen = 10
+
+	// A client gets this long to send a request's headers, and an idle
+	// keep-alive connection is closed after idleTimeout. There is no limit on
+	// reading a body or writing a response: uploads and downloads of large
+	// files on slow links must be able to take their time.
+	readHeaderTimeout = 10 * time.Second
+	idleTimeout       = 2 * time.Minute
 )
 
 // Overridden at link time by the release pipeline via -ldflags "-X main.<name>=...".
@@ -40,7 +51,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, "")
 		fmt.Fprintln(os.Stderr, "Environment:")
 		fmt.Fprintln(os.Stderr, "  "+passwordEnv+"  Require this password to log in before any file or API request")
-		fmt.Fprintln(os.Stderr, "                      is served. An empty value counts as unset (no login).")
+		fmt.Fprintln(os.Stderr, "                      is served. An empty value counts as unset (no login); any other")
+		fmt.Fprintf(os.Stderr, "                      value must be at least %d characters.\n", minPasswordLen)
 	}
 
 	port := fs.Int("port", 8080, "TCP port to listen on")
@@ -100,6 +112,10 @@ func main() {
 	defer stop()
 
 	password := os.Getenv(passwordEnv)
+	if password != "" && utf8.RuneCountInString(password) < minPasswordLen {
+		fmt.Fprintf(os.Stderr, "error: %s must be at least %d characters\n", passwordEnv, minPasswordLen)
+		os.Exit(1)
+	}
 	generated := false
 	if write && password == "" {
 		password = auth.GeneratePassword()
@@ -139,10 +155,7 @@ func main() {
 	}
 	srv := server.New(absRoot, opts...)
 	defer srv.Close()
-	httpServer := &http.Server{
-		Addr:    addr,
-		Handler: srv,
-	}
+	httpServer := newHTTPServer(addr, srv)
 
 	go func() {
 		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -160,6 +173,16 @@ func main() {
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		fmt.Fprintf(os.Stderr, "shutdown error: %v\n", err)
 		os.Exit(1)
+	}
+}
+
+// newHTTPServer builds the listener's server with its connection timeouts.
+func newHTTPServer(addr string, h http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: readHeaderTimeout,
+		IdleTimeout:       idleTimeout,
 	}
 }
 

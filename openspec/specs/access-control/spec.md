@@ -5,7 +5,13 @@ The optional password that protects a running `explorer`. When `EXPLORER_PASSWOR
 ## Requirements
 ### Requirement: Optional password
 
-The server SHALL require a login when, and only when, a password is configured. The password comes from the `EXPLORER_PASSWORD` environment variable, read once at startup. An unset variable, or one set to the empty string, SHALL mean no password. A non-empty variable SHALL be used as the password exactly as given. When the binary is started with `--write` (see the `write-mode` capability) and `EXPLORER_PASSWORD` is unset or empty, the binary SHALL generate a password at startup: 12 characters drawn with a cryptographic random source, without bias, from the 32 characters `23456789abcdefghijkmnpqrstuvwxyz`, formatted as three groups of four joined by `-`; the formatted string, dashes included, is the password. A password SHALL never be generated without `--write`. Without a password the server SHALL behave as if this capability did not exist: no route answers `unauthorized` and no cookie is required.
+The server SHALL require a login when, and only when, a password is configured. The password comes from the `EXPLORER_PASSWORD` environment variable, read once at startup. An unset variable, or one set to the empty string, SHALL mean no password. A non-empty variable SHALL be used as the password exactly as given; it SHALL have at least 10 characters (Unicode code points), and a shorter one SHALL make the binary print `error: EXPLORER_PASSWORD must be at least 10 characters` to stderr and exit with status 1 without serving, and without printing the value. When the binary is started with `--write` (see the `write-mode` capability) and `EXPLORER_PASSWORD` is unset or empty, the binary SHALL generate a password at startup: 12 characters drawn with a cryptographic random source, without bias, from the 32 characters `23456789abcdefghijkmnpqrstuvwxyz`, formatted as three groups of four joined by `-`; the formatted string, dashes included, is the password. A password SHALL never be generated without `--write`. Without a password the server SHALL behave as if this capability did not exist: no route answers `unauthorized` and no cookie is required.
+
+#### Scenario: Password too short
+
+- **WHEN** the binary starts with `EXPLORER_PASSWORD=short`
+- **THEN** it prints `error: EXPLORER_PASSWORD must be at least 10 characters` to stderr and exits with status 1
+- **AND** it does not listen on any port
 
 #### Scenario: No password configured
 
@@ -114,7 +120,7 @@ The server SHALL expose `POST /api/login` accepting a JSON body `{"password": "<
 
 ### Requirement: Failed logins are slowed down
 
-The server SHALL check login attempts one at a time across all clients. A failed attempt SHALL delay its own response by at least one second, and no other attempt SHALL be checked during that delay. A successful attempt SHALL NOT be delayed beyond waiting for earlier attempts to finish.
+The server SHALL check the login attempts of one client one at a time. A client is the peer address of the connection: an IPv4 address (an IPv4-mapped IPv6 address counts as IPv4), or the /64 prefix of an IPv6 address. Forwarding headers such as `X-Forwarded-For` SHALL be ignored. A failed attempt SHALL delay its own response by at least one second, and no other attempt from the same client SHALL be checked during that delay. Attempts from other clients SHALL NOT wait for it. A successful attempt SHALL NOT be delayed beyond waiting for earlier attempts from the same client to finish. Clients behind one shared address are one client.
 
 #### Scenario: One wrong password
 
@@ -123,8 +129,14 @@ The server SHALL check login attempts one at a time across all clients. A failed
 
 #### Scenario: Parallel guesses are serialised
 
-- **WHEN** five clients each send a wrong password at the same moment
+- **WHEN** one client sends five wrong passwords at the same moment
 - **THEN** the last of the five responses arrives no sooner than five seconds after the requests
+
+#### Scenario: Other clients are not locked out
+
+- **WHEN** a client at `203.0.113.7` keeps sending wrong passwords
+- **AND** a client at `198.51.100.2` sends the right password
+- **THEN** the second client's `204` response arrives without waiting for the first client's delays
 
 ### Requirement: Cross-origin writes are refused
 

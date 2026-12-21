@@ -657,3 +657,61 @@ func startServer(t *testing.T, env []string, args ...string) (stdout, base strin
 	}
 	return sout.String(), base, stop
 }
+
+// --- password length and connection timeouts ---
+
+func TestShortPasswordRefused(t *testing.T) {
+	bin := buildTestBinary(t)
+	for _, pw := range []string{"Qz7", "123456789", "pässwörd9"} { // 9 characters at most
+		cmd := exec.Command(bin, t.TempDir(), "--port", "0")
+		cmd.Env = append(envWithout(passwordEnv), passwordEnv+"="+pw)
+		var sout, serr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &sout, &serr
+		done := make(chan error, 1)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		go func() { done <- cmd.Wait() }()
+		select {
+		case err := <-done:
+			var exitErr *exec.ExitError
+			if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
+				t.Errorf("%q: want exit 1, got %v", pw, err)
+			}
+		case <-time.After(5 * time.Second):
+			_ = cmd.Process.Kill()
+			t.Fatalf("%q: server started with a short password\n%s", pw, sout.String())
+		}
+		if !strings.Contains(serr.String(), "EXPLORER_PASSWORD must be at least 10 characters") {
+			t.Errorf("%q: stderr = %q", pw, serr.String())
+		}
+		if strings.Contains(sout.String()+serr.String(), pw) {
+			t.Errorf("%q: the password was printed", pw)
+		}
+	}
+}
+
+func TestTenCharacterPasswordAccepted(t *testing.T) {
+	// 10 characters, 14 bytes: the minimum counts characters, not bytes.
+	stdout, _ := runServerUntilURLEnv(t, []string{passwordEnv + "=pässwörd10"}, t.TempDir(), "--port", "0")
+	if !strings.Contains(stdout, "🔒 password required") {
+		t.Errorf("a 10-character password must be accepted:\n%s", stdout)
+	}
+}
+
+func TestHelpStatesPasswordMinimum(t *testing.T) {
+	_, _, stderr := runOnce(t, "--help")
+	if !strings.Contains(stderr, "at least 10 characters") {
+		t.Errorf("help must state the password minimum:\n%s", stderr)
+	}
+}
+
+func TestHTTPServerTimeouts(t *testing.T) {
+	s := newHTTPServer(":0", http.NotFoundHandler())
+	if s.ReadHeaderTimeout != 10*time.Second || s.IdleTimeout != 2*time.Minute {
+		t.Errorf("ReadHeaderTimeout %v IdleTimeout %v", s.ReadHeaderTimeout, s.IdleTimeout)
+	}
+	if s.ReadTimeout != 0 || s.WriteTimeout != 0 {
+		t.Errorf("body/response timeouts would cut off large uploads and downloads: %v %v", s.ReadTimeout, s.WriteTimeout)
+	}
+}

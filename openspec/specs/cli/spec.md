@@ -33,7 +33,7 @@ The `--help` (and any usage-error) output SHALL include, immediately after the `
   unless you trust your network.
 ```
 
-After the flag defaults, the `--help` (and any usage-error) output SHALL include an `Environment:` section that names `EXPLORER_PASSWORD` and states that setting it requires a login for every file and API request; an empty value counts as unset. The flag defaults SHALL list `--write` with a description saying it allows editing files and always requires a login.
+After the flag defaults, the `--help` (and any usage-error) output SHALL include an `Environment:` section that names `EXPLORER_PASSWORD` and states that setting it requires a login for every file and API request; an empty value counts as unset; any other value must be at least 10 characters (see the `access-control` capability). The flag defaults SHALL list `--write` with a description saying it allows editing files and always requires a login.
 
 The `--version` (and `-v`) flag SHALL print exactly one line to stdout in the form `<version> (commit <commit>, built <buildDate>)` and SHALL exit with status 0. The values of `<version>`, `<commit>`, and `<buildDate>` are injected at link time by the release pipeline (see the `release-distribution` capability); locally-built binaries print the literal default `dev (commit unknown, built unknown)`. The `--version` flag SHALL NOT print the playground banner, the non-loopback warning, or any other line. When `--version` is combined with any other flag or positional argument, those other inputs SHALL be ignored and the version line SHALL be printed regardless.
 
@@ -158,6 +158,15 @@ The `--version` (and `-v`) flag SHALL print exactly one line to stdout in the fo
 - **WHEN** the user has a Go 1.27+ toolchain and runs `go install github.com/anantadwi13/explorer/cmd/explorer@latest`
 - **THEN** the Go toolchain produces an `explorer` binary in `$GOBIN` (or `$GOPATH/bin`)
 - **AND** running that binary against any readable directory serves the SPA and JSON API exactly as the `make build` output would, and prints the playground banner as the first line of stdout
+
+### Requirement: Connection timeouts
+
+The HTTP server SHALL close a connection whose request headers have not fully arrived within 10 seconds, and a keep-alive connection that has been idle for 2 minutes. It SHALL NOT limit how long reading a request body or writing a response takes, so that large uploads and downloads on slow links can finish.
+
+#### Scenario: Headers never finish
+
+- **WHEN** a client opens a connection and sends only part of a request line, then nothing
+- **THEN** the server closes the connection after about 10 seconds
 
 ### Requirement: Graceful shutdown on signals
 

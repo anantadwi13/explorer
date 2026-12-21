@@ -24,7 +24,58 @@ func isReservedRel(p string) bool {
 		return false
 	}
 	first, _, _ := strings.Cut(p, "/")
-	return strings.EqualFold(first, reservedName)
+	return isReservedSegment(first)
+}
+
+// isReservedSegment reports whether one path segment names the reserved
+// folder on some file system explorer runs on.
+func isReservedSegment(seg string) bool { return namesProtected(seg, reservedName, "explor~") }
+
+// isGitSegment reports whether one path segment names `.git` on some file
+// system explorer runs on.
+func isGitSegment(seg string) bool { return namesProtected(seg, ".git", "git~") }
+
+// namesProtected reports whether seg can open the protected entry name
+// (".git", ".explorer") on some file system, not just when it is equal to it
+// ignoring case. It follows the checks git itself makes on paths:
+//   - HFS+ (macOS) ignores some invisible code points, so ".g\u200cit" is ".git";
+//   - Windows drops trailing dots and spaces (".git.", ".git "), opens a
+//     stream with "name:stream" (".git::$INDEX_ALLOCATION"), and accepts the
+//     8.3 short name (shortPrefix plus digits, such as "GIT~1").
+//
+// The check is the same on every system, so a name refused on Windows is
+// refused on Linux too.
+func namesProtected(seg, name, shortPrefix string) bool {
+	s := strings.Map(func(r rune) rune {
+		if hfsIgnorable(r) {
+			return -1
+		}
+		return r
+	}, seg)
+	if i := strings.IndexByte(s, ':'); i >= 0 {
+		s = s[:i]
+	}
+	s = strings.TrimRight(s, ". ")
+	if strings.EqualFold(s, name) {
+		return true
+	}
+	if len(s) > len(shortPrefix) && strings.EqualFold(s[:len(shortPrefix)], shortPrefix) {
+		return strings.Trim(s[len(shortPrefix):], "0123456789") == ""
+	}
+	return false
+}
+
+// hfsIgnorable reports the code points HFS+ leaves out when it compares
+// names (the list git's utf8.c uses).
+func hfsIgnorable(r rune) bool {
+	switch {
+	case r >= 0x200c && r <= 0x200f, // zero-width non-joiner .. right-to-left mark
+		r >= 0x202a && r <= 0x202e, // directional embeddings and overrides
+		r >= 0x206a && r <= 0x206f, // deprecated format characters
+		r == 0xfeff:                // zero-width no-break space
+		return true
+	}
+	return false
 }
 
 // isReservedAbs reports whether a resolved real path is the reserved folder

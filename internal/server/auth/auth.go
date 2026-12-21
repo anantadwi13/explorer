@@ -1,6 +1,6 @@
 // Package auth implements the optional password login: a constant-time
-// password check, a serialised failed-login slow-down, and an in-memory
-// session store. See the access-control capability.
+// password check, a failed-login slow-down serialised per client, and an
+// in-memory session store. See the access-control capability.
 package auth
 
 import (
@@ -31,7 +31,8 @@ type Auth struct {
 	now       func() time.Time
 	sleep     func(time.Duration)
 
-	loginMu sync.Mutex // serialises login checks across all clients
+	lanesMu sync.Mutex
+	lanes   map[string]*lane // client -> its login lane, while in use
 
 	mu        sync.Mutex
 	sessions  map[string]time.Time // token -> expiry
@@ -55,6 +56,7 @@ func New(password string, opts ...Option) *Auth {
 		now:       time.Now,
 		sleep:     time.Sleep,
 		sessions:  map[string]time.Time{},
+		lanes:     map[string]*lane{},
 	}
 	for _, o := range opts {
 		o(a)
@@ -63,12 +65,43 @@ func New(password string, opts ...Option) *Auth {
 	return a
 }
 
-// Login checks an attempt and, on a match, returns a new session token.
-// Attempts are checked one at a time; a failure holds the lane for the
-// fail delay before returning.
-func (a *Auth) Login(password string) (token string, ok bool) {
-	a.loginMu.Lock()
-	defer a.loginMu.Unlock()
+// lane serialises the login attempts of one client. It lives in Auth.lanes
+// only while some attempt holds or waits for it.
+type lane struct {
+	mu    sync.Mutex
+	users int
+}
+
+func (a *Auth) enterLane(client string) *lane {
+	a.lanesMu.Lock()
+	defer a.lanesMu.Unlock()
+	l, ok := a.lanes[client]
+	if !ok {
+		l = &lane{}
+		a.lanes[client] = l
+	}
+	l.users++
+	return l
+}
+
+func (a *Auth) leaveLane(client string, l *lane) {
+	a.lanesMu.Lock()
+	defer a.lanesMu.Unlock()
+	l.users--
+	if l.users == 0 {
+		delete(a.lanes, client)
+	}
+}
+
+// Login checks an attempt from client (a key for the caller's network
+// address) and, on a match, returns a new session token. Attempts from the
+// same client are checked one at a time; a failure holds that client's lane
+// for the fail delay before returning. Other clients are not held up.
+func (a *Auth) Login(client, password string) (token string, ok bool) {
+	l := a.enterLane(client)
+	defer a.leaveLane(client, l)
+	l.mu.Lock()
+	defer l.mu.Unlock()
 
 	got := sha256.Sum256([]byte(password))
 	if subtle.ConstantTimeCompare(got[:], a.hash[:]) != 1 {

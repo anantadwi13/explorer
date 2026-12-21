@@ -142,8 +142,8 @@ func checkName(name string) *saveError {
 		return bad("the name is longer than 255 bytes")
 	case !utf8.ValidString(name):
 		return bad("the name is not valid UTF-8")
-	case strings.EqualFold(name, ".git"):
-		return bad("the name .git is not allowed")
+	case isGitSegment(name):
+		return bad("the name .git (or a name the file system treats as .git) is not allowed")
 	}
 	return nil
 }
@@ -438,7 +438,7 @@ func (s *Server) handleCount(w http.ResponseWriter, r *http.Request) {
 			}
 			return nil // an unreadable subfolder is skipped
 		}
-		if start == "." && strings.EqualFold(p, reservedName) {
+		if start == "." && isReservedSegment(p) {
 			// explorer's own folder is not the user's content
 			if d.IsDir() {
 				return fs.SkipDir

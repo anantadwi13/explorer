@@ -234,6 +234,51 @@ func TestParallelFailedLoginsSerialised(t *testing.T) {
 	}
 }
 
+func TestFailedLoginsDoNotHoldUpOtherClients(t *testing.T) {
+	const delay = 300 * time.Millisecond
+	srv := server.New(makeTestRoot(t), server.WithPassword(testPassword), server.WithFailDelay(delay))
+	loginFrom := func(addr, pw string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(`{"password":"`+pw+`"}`))
+		req.RemoteAddr = addr
+		w := httptest.NewRecorder()
+		srv.ServeHTTP(w, req)
+		return w
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 10; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); loginFrom("203.0.113.7:4000", "nope") }()
+	}
+	time.Sleep(20 * time.Millisecond) // let the flood take its lane
+	start := time.Now()
+	if w := loginFrom("198.51.100.2:5000", testPassword); w.Code != http.StatusNoContent {
+		t.Fatalf("owner login: %d %s", w.Code, w.Body.String())
+	}
+	if d := time.Since(start); d > delay {
+		t.Errorf("owner login waited %v behind another client's failures", d)
+	}
+	wg.Wait()
+}
+
+func TestLoginClientKey(t *testing.T) {
+	tests := []struct{ remote, want string }{
+		{"192.0.2.1:1234", "192.0.2.1"},
+		{"[::ffff:192.0.2.1]:1234", "192.0.2.1"},
+		{"[2001:db8:1:2:aaaa::1]:1234", "2001:db8:1:2::/64"},
+		{"[2001:db8:1:2:bbbb::9]:80", "2001:db8:1:2::/64"},
+		{"[fe80::1%eth0]:80", "fe80::/64"},
+		{"not-an-addr", "not-an-addr"},
+	}
+	for _, tt := range tests {
+		req := httptest.NewRequest(http.MethodPost, "/api/login", nil)
+		req.RemoteAddr = tt.remote
+		req.Header.Set("X-Forwarded-For", "10.9.9.9")
+		if got := server.LoginClient(req); got != tt.want {
+			t.Errorf("%s: key %q, want %q", tt.remote, got, tt.want)
+		}
+	}
+}
+
 func TestOriginCheck(t *testing.T) {
 	srv, _ := newAuthServer(t)
 	body := `{"password":"` + testPassword + `"}`

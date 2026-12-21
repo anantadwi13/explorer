@@ -2,7 +2,9 @@ package server
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 
 	"github.com/anantadwi13/explorer/internal/server/auth"
@@ -16,6 +18,26 @@ func parseOriginHost(origin string) (string, error) {
 		return "", err
 	}
 	return u.Host, nil
+}
+
+// loginClient is the key failed logins are slowed down by: the peer's IPv4
+// address, or its IPv6 /64 (one host usually holds a whole /64, so a finer
+// key would let it skip the delay by changing address). Forwarding headers
+// are ignored: they are whatever the client says.
+func loginClient(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	addr = addr.Unmap().WithZone("")
+	if addr.Is4() {
+		return addr.String()
+	}
+	return netip.PrefixFrom(addr, 64).Masked().String()
 }
 
 // handleLogin implements POST /api/login.
@@ -37,7 +59,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errKindBadRequest, "expected JSON body {\"password\": \"...\"}", http.StatusBadRequest)
 		return
 	}
-	token, ok := s.auth.Login(*body.Password)
+	token, ok := s.auth.Login(loginClient(r), *body.Password)
 	if !ok {
 		writeError(w, errKindUnauthorized, "wrong password", http.StatusUnauthorized)
 		return

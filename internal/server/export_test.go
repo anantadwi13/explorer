@@ -24,3 +24,6 @@ func SetUploadRename(f func(root *os.Root, oldpath, newpath string) error) (rest
 	uploadRename = f
 	return func() { uploadRename = old }
 }
+
+// LoginClient exposes loginClient to the black-box tests.
+var LoginClient = loginClient
