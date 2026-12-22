@@ -7,6 +7,7 @@ import {
   MarkdownIcon,
   TextIcon,
   CodeIcon,
+  PdfIcon,
   LinkArrowIcon,
 } from './icons'
 
@@ -19,10 +20,10 @@ const CODE_EXTS = new Set([
 ])
 const TEXT_EXTS = new Set(['txt', 'log', 'csv', 'tsv'])
 
-export type EntryKind = 'folder' | 'image' | 'markdown' | 'code' | 'text' | 'file'
+export type EntryKind = 'folder' | 'image' | 'markdown' | 'code' | 'text' | 'pdf' | 'file'
 
 // Intentionally distinct from `entry.kind` (the server-side previewability
-// classification: 'markdown' | 'text' | 'image' | ''). This client helper
+// classification: 'markdown' | 'text' | 'image' | 'pdf' | ''). This client helper
 // is broader — it also distinguishes folders, code-vs-prose text, and a
 // generic file fallback for icon-picking purposes only.
 export function entryKind(entry: TreeEntry): EntryKind {
@@ -35,6 +36,7 @@ export function entryKind(entry: TreeEntry): EntryKind {
   const ext = extension(entry.name)
   if (IMAGE_EXTS.has(ext)) return 'image'
   if (MARKDOWN_EXTS.has(ext)) return 'markdown'
+  if (mime === 'application/pdf' || ext === 'pdf') return 'pdf'
   if (CODE_EXTS.has(ext)) return 'code'
   if (TEXT_EXTS.has(ext)) return 'text'
   if (mime.startsWith('text/')) return 'text'
@@ -56,6 +58,7 @@ export function iconForFile(entry: TreeEntry): ReactNode {
     case 'markdown': return <MarkdownIcon />
     case 'code': return <CodeIcon />
     case 'text': return <TextIcon />
+    case 'pdf': return <PdfIcon />
     default: return <FileIcon />
   }
 }

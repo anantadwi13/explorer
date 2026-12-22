@@ -18,7 +18,7 @@ A single-binary local directory browser — point it at a folder, open the URL, 
 ## Features
 
 - Read-only by default; `--write` adds an in-browser editor, create/rename/delete and resumable uploads
-- Markdown (GFM), syntax highlighting for 35+ languages, inline images, download for everything else
+- Markdown (GFM), syntax highlighting for 35+ languages, inline images, PDF reading, download for everything else
 - Mobile-first layout, deep-linkable URLs, light / dark / system theme
 - Git browsing when the folder is a repo: commits, branches/tags, diffs, status, file history, blame
 - Optional password login

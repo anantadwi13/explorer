@@ -6,7 +6,7 @@ export interface TreeEntry {
   mtime?: string
   mime?: string
   symlink?: boolean
-  kind?: 'markdown' | 'text' | 'image' | ''
+  kind?: 'markdown' | 'text' | 'image' | 'pdf' | ''
 }
 
 export interface TreeResponse {
@@ -17,7 +17,7 @@ export interface MetaResponse {
   size: number
   mtime: string
   mime: string
-  kind: 'markdown' | 'text' | 'image' | ''
+  kind: 'markdown' | 'text' | 'image' | 'pdf' | ''
 }
 
 export interface ApiError {

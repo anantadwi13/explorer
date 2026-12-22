@@ -8,7 +8,25 @@ import (
 	"github.com/anantadwi13/explorer/internal/server/ui"
 )
 
+// spaCSP is the Content-Security-Policy of the SPA shell and its files. It is
+// a second line of defence for a renderer that parses served files inside the
+// app: no inline or remote script and no eval. It is also sent with the PDF
+// worker script, which is why WebAssembly compilation is allowed. Styles need
+// 'unsafe-inline' (CodeMirror, React style attributes) and markdown may show
+// remote images. /raw/ has its own, stricter policy.
+const spaCSP = "default-src 'self'; " +
+	"script-src 'self' 'wasm-unsafe-eval'; " +
+	"style-src 'self' 'unsafe-inline'; " +
+	"img-src 'self' data: blob: http: https:; " +
+	"font-src 'self' data:; " +
+	"worker-src 'self'; " +
+	"connect-src 'self'; " +
+	"object-src 'none'; " +
+	"base-uri 'none'; " +
+	"form-action 'self'"
+
 func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Security-Policy", spaCSP)
 	// The SPA shell and its assets are only ever read. Without this, any
 	// other method got index.html with 200, also for a request such as
 	// PUT /raw/../x whose path is cleaned out of /raw/ by the mux.

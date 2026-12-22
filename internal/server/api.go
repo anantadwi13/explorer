@@ -213,7 +213,8 @@ func writeRefBlobError(w http.ResponseWriter, err error) {
 	}
 }
 
-// fileKind classifies a MIME type into one of: "markdown", "text", "image", or "".
+// fileKind classifies a MIME type into one of: "markdown", "text", "image",
+// "pdf", or "".
 func fileKind(mimeType string) string {
 	mt := strings.ToLower(mimeType)
 	mt = strings.SplitN(mt, ";", 2)[0]
@@ -232,6 +233,9 @@ func fileKind(mimeType string) string {
 	}
 	if strings.HasPrefix(mt, "image/") {
 		return "image"
+	}
+	if mt == "application/pdf" {
+		return "pdf"
 	}
 	return ""
 }

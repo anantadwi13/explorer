@@ -1,0 +1,132 @@
+/* The preview fills what is left of the content column and scrolls inside
+   itself, so zooming never widens or moves the page around it. */
+.vw-pdf { flex: 1 0 360px; }
+.pdf-viewer {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.pdf-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-panel);
+}
+/* One pill for zoom out, level and zoom in. */
+.pdf-zoom {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-soft);
+}
+.pdf-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-muted);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* The button looks 32px tall and takes a tap over 44px. */
+.pdf-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+.pdf-btn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--fg);
+}
+.pdf-btn:active:not(:disabled) {
+  background: var(--active);
+  color: var(--accent);
+}
+.pdf-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.pdf-fit {
+  border-radius: 8px;
+}
+.pdf-level {
+  min-width: 4.5ch;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.pdf-count {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  font-size: 12px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pdf-frame {
+  position: relative;
+  flex: 1;
+}
+.pdf-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  /* Without this a page that nearly fits can make the scrollbar, and with it
+     the fit-width size, come and go for ever. */
+  scrollbar-gutter: stable;
+  /* One finger scrolls natively; two are handled by the viewer. */
+  touch-action: pan-x pan-y;
+  overscroll-behavior: contain;
+}
+.pdf-pages {
+  /* The offset parent of the pages, and as wide as the widest of them. */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  min-width: 100%;
+  padding: 12px;
+}
+.pdf-page {
+  position: relative;
+  flex-shrink: 0;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+.pdf-canvas,
+.pdf-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pdf-page-error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #555;
+}
+.pdf-loading {
+  position: absolute;
+  inset: 0;
+}

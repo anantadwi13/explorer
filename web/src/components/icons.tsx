@@ -297,3 +297,32 @@ export function MoreIcon(props: IconProps) {
     </svg>
   )
 }
+
+export function PdfIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+      stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" {...props}>
+      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/>
+      <path d="M14 3v6h6"/>
+      <path d="M7.5 18v-5h1.2a1.4 1.4 0 0 1 0 2.8H7.5M11.5 13v5h.8a2.5 2.5 0 0 0 0-5zM16 18v-5h2.2M16 15.6h1.8" strokeWidth="1.1"/>
+    </svg>
+  )
+}
+
+export function MinusIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+      stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" {...props}>
+      <path d="M5 12h14"/>
+    </svg>
+  )
+}
+
+export function FitWidthIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+      stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M3 5v14M21 5v14M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3"/>
+    </svg>
+  )
+}
