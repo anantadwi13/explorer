@@ -10,6 +10,7 @@ import SettingsMenu from './SettingsMenu'
 import AddButton from './fsops/AddButton'
 import { FsRefreshProvider } from './fsops/RefreshContext'
 import { MenuIcon } from './icons'
+import { viewedEntry, viewUrl } from './fsops/paths'
 import './Layout.css'
 
 const DESKTOP_QUERY = '(min-width: 800px)'
@@ -98,8 +99,7 @@ export default function Layout() {
       if (!path) return
       const parts = path.split('/').filter(Boolean)
       parts.pop()
-      const next = parts.length === 0 ? '/' : `/view/${parts.join('/')}/`
-      navigate(next)
+      navigate(viewUrl(parts.join('/'), true))
     }
     const goBackFromGit = () => {
       const loc = locationRef.current
@@ -241,12 +241,9 @@ export default function Layout() {
   )
 }
 
+// The decoded entry path of a /view/* URL; '' at the root and elsewhere.
 function currentPath(pathname: string): string {
-  if (pathname === '/') return ''
-  if (pathname.startsWith('/view/')) {
-    return pathname.slice('/view/'.length).replace(/\/$/, '')
-  }
-  return ''
+  return viewedEntry(pathname)?.path ?? ''
 }
 
 function isGitRoute(pathname: string): boolean {

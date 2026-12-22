@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Fragment } from 'react'
 import { ChevronIcon, FolderIcon } from './icons'
+import { viewUrl } from './fsops/paths'
 import './Breadcrumbs.css'
 
 interface Props {
@@ -21,7 +22,7 @@ export default function Breadcrumbs({ path }: Props) {
         <span>Home</span>
       </Link>
       {segments.map((seg, i) => {
-        const target = '/view/' + segments.slice(0, i + 1).join('/') + '/'
+        const target = viewUrl(segments.slice(0, i + 1).join('/'), true)
         const isLast = i === segments.length - 1
         return (
           <Fragment key={target}>
