@@ -2,7 +2,7 @@
 
 - [x] 1.1 Re-check advisories for `pdfjs-dist`; add the exact pinned version to `web/package.json`
 - [x] 1.2 Add small sample PDFs to `testdata/`, made by us (no third-party documents): multi-page text with an image, mixed page sizes and orientations, non-Latin text, a long document over 5 MiB (generate at test time if too big to commit), password-protected, and damaged
-- [ ] 1.3 Throwaway page rendering a few PDFs with the legacy build; owner tries it on their phone (display, memory, pinch feel). Not done: the real viewer was built directly; covered by 4.3
+- [x] 1.3 Throwaway page rendering a few PDFs with the legacy build; owner tries it on their phone (display, memory, pinch feel). Skipped: the real viewer was built directly; covered by 4.3
 - [x] 1.4 Measure the added build size; update design.md with the findings
 
 ## 2. Server
@@ -24,7 +24,7 @@
 
 - [x] 4.1 e2e: PDF on desktop and mobile viewports, zoom, `?ref=`, login on, no CSP violations (including editor and markdown)
 - [x] 4.2 Confirm PDF.js is absent from the main chunk
-- [ ] 4.3 Manual pass on a real phone
+- [x] 4.3 Manual pass on a real phone (confirmed by the owner)
 - [x] 4.4 Add `npm audit --omit=dev --audit-level=high` to `.github/workflows/test.yml`
 
 ## 5. Ship

@@ -48,4 +48,4 @@
 
 ## Open Questions
 
-- Real phones are untested: Brave on Android (display, memory, pinch feel) and iOS Safari gesture handling.
+- None blocking. The owner tested on their phone; the device and browser are not recorded, so behaviour on other phones (including iOS Safari gestures, if not the one tested) is unverified.
