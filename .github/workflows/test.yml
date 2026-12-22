@@ -31,6 +31,7 @@ jobs:
         working-directory: web
         run: |
           npm ci
+          npm audit --omit=dev --audit-level=high
           npm run lint
           npm test
 

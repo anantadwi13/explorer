@@ -23,6 +23,9 @@ import { AUTH_PASSWORD } from './auth-password'
 //   • Project "upload"   — upload.spec.ts starts its own `--write` binary on port
 //     8723 over a throwaway copy of testdata/ for resumable uploads.
 //
+//   • Project "pdf"      — pdf.spec.ts starts its own `--write` binary with a
+//     password on port 8724 over a throwaway git repo built from testdata/pdf.
+//
 // Each project uses a unique port via `webServer` so the two binaries can run
 // concurrently. `cwd` is the repo root so the relative paths inside binary
 // CLI args resolve as the developer would expect.
@@ -44,7 +47,7 @@ export default defineConfig({
   projects: [
     {
       name: 'repo',
-      testIgnore: ['**/no-repo.spec.ts', '**/raw-headers.spec.ts', '**/auth.spec.ts', '**/write.spec.ts', '**/files.spec.ts', '**/upload.spec.ts'],
+      testIgnore: ['**/no-repo.spec.ts', '**/raw-headers.spec.ts', '**/auth.spec.ts', '**/write.spec.ts', '**/files.spec.ts', '**/upload.spec.ts', '**/pdf.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: 'http://127.0.0.1:8717',
@@ -88,6 +91,14 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: 'http://127.0.0.1:8723',
+      },
+    },
+    {
+      name: 'pdf',
+      testMatch: '**/pdf.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: 'http://127.0.0.1:8724',
       },
     },
   ],

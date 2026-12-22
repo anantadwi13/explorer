@@ -57,7 +57,7 @@ The server SHALL expose `GET /api/tree?path=<relative-path>` returning a JSON ob
 
 ### Requirement: File metadata API
 
-The server SHALL expose `GET /api/meta?path=<relative-path>` returning a JSON object describing a single file's metadata: `size` (bytes), `mtime` (RFC 3339), `mime` (detected MIME type), and `kind` (previewability classification: `markdown`, `text`, `image`, or empty for non-previewable). The endpoint SHALL NOT return file content under any circumstance. Requests against a directory SHALL return a typed `not_regular` error. Requests against a path that escapes the served root SHALL return a typed `outside_root` error.
+The server SHALL expose `GET /api/meta?path=<relative-path>` returning a JSON object describing a single file's metadata: `size` (bytes), `mtime` (RFC 3339), `mime` (detected MIME type), and `kind` (previewability classification: `markdown`, `text`, `image`, `pdf`, or empty for non-previewable). The endpoint SHALL NOT return file content under any circumstance. Requests against a directory SHALL return a typed `not_regular` error. Requests against a path that escapes the served root SHALL return a typed `outside_root` error.
 
 The endpoint SHALL accept an OPTIONAL `ref` query parameter. When `ref` is present and the served root is a git repository, the endpoint SHALL return metadata for the file as it existed at the named commit's tree rather than from the working tree. `ref` SHALL accept the same grammar as `/api/git/blame?ref=`: a branch name, a tag name, a full 40-character commit SHA, an unambiguous SHA prefix (≥4 chars), or any of the above followed by a `^` suffix for the first parent. All three endpoints share one resolution helper. When `ref` is present, the `mtime` field SHALL be the commit's author timestamp (since git blobs have no native mtime). When the file did not exist at the named commit, the endpoint SHALL return a typed `not_found` error. When `ref` does not resolve to a commit (unknown name, ambiguous prefix, `^` walking off a root commit, malformed value), the endpoint SHALL return a typed `unknown_ref` error. When `ref` is present but the served root is not a git repository, the endpoint SHALL return a typed `unknown_ref` error.
 
@@ -80,6 +80,11 @@ When `ref` is absent the endpoint behaves exactly as before (working-tree source
 - **WHEN** the SPA requests `GET /api/meta?path=images/logo.png`
 - **THEN** the response is HTTP 200 with `kind: "image"` and `mime` set to the detected image MIME
 - **AND** the response body does NOT contain a content field
+
+#### Scenario: PDF file metadata
+
+- **WHEN** the SPA requests `GET /api/meta?path=docs/spec.pdf`
+- **THEN** the response is HTTP 200 with `mime: "application/pdf"` and `kind: "pdf"`
 
 #### Scenario: Non-previewable file metadata
 
@@ -401,4 +406,23 @@ The entry named `.explorer` at the served root (compared case-insensitively, and
 - **WHEN** the served root contains `docs/.explorer/readme.txt`
 - **THEN** `GET /api/tree?path=docs` lists `.explorer`
 - **AND** `GET /raw/docs/.explorer/readme.txt` streams the file
+
+### Requirement: Content Security Policy on the SPA
+
+Every response that serves the SPA shell or its static files SHALL carry a `Content-Security-Policy` that allows scripts only from explorer itself (no inline script, no `eval`; WebAssembly compilation allowed), disallows plugins and `<base>`, and still allows remote images. `/raw/` responses SHALL keep their own policy unchanged.
+
+#### Scenario: Shell and assets
+
+- **WHEN** a client requests `/view/README.md` or a file under `/assets/`
+- **THEN** the response carries the policy
+
+#### Scenario: Existing features work under the policy
+
+- **WHEN** the user switches theme, views markdown with remote images, edits a file and previews a PDF
+- **THEN** the browser reports no policy violation
+
+#### Scenario: Raw responses
+
+- **WHEN** a client requests `/raw/a.pdf`
+- **THEN** `Content-Security-Policy` is `sandbox`
 

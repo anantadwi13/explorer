@@ -9,6 +9,7 @@ import { useWrap } from '../hooks/useWrap'
 import { iconForFile } from './iconForFile'
 import MarkdownRenderer from './MarkdownRenderer'
 import CodeBlock from './CodeBlock'
+import PdfPreview from './pdf/PdfPreview'
 import FileLastCommitStrip from '../git/FileLastCommitStrip'
 import BlameView from '../git/BlameView'
 import { useGitInfo } from '../git/GitInfoContext'
@@ -43,6 +44,7 @@ interface Props {
 // and non-previewable kinds return an empty array (no tablist renders).
 function tabsForKind(kind: MetaResponse['kind'] | undefined): FileViewerTab[] {
   if (kind === 'markdown') return ['preview', 'code', 'blame']
+  if (kind === 'pdf') return ['preview']
   if (kind === 'text') return ['code', 'blame']
   return []
 }
@@ -56,6 +58,7 @@ function rendererClass(
   activeTab: FileViewerTab | undefined,
 ): string {
   if (kind === 'image') return 'vw-image'
+  if (kind === 'pdf') return 'vw-pdf'
   if (activeTab === 'code' || activeTab === 'blame') return 'vw-text'
   if (kind === 'markdown') return 'vw-markdown'
   return ''
@@ -112,6 +115,8 @@ export default function FileViewer({ path, pinnedRef }: Props) {
   const [searchParams] = useSearchParams()
   const location = useLocation()
   const { info } = useGitInfo()
+  // Bumped to read a file again after it changed under an open PDF.
+  const [reload, setReload] = useState(0)
   // The tab set is derived from the file's kind. First entry is the default.
   // Image and non-previewable files return an empty array (no tablist).
   const tabs = tabsForKind(meta?.kind)
@@ -162,8 +167,9 @@ export default function FileViewer({ path, pinnedRef }: Props) {
         setError({ error: 'not_regular', message: 'file type cannot be previewed' })
         return
       }
-      // Image renders directly from /raw/ via <img>; nothing more to fetch.
-      if (m.kind === 'image') return
+      // Images render directly from /raw/ via <img>; PDFs are read by range
+      // by their viewer, so the inline cap does not apply to them.
+      if (m.kind === 'image' || m.kind === 'pdf') return
 
       // Text / markdown: enforce cap, then fetch + decode.
       if (m.size > INLINE_CAP) {
@@ -192,7 +198,7 @@ export default function FileViewer({ path, pinnedRef }: Props) {
     return () => {
       cancelled = true
     }
-  }, [path, pinnedRef])
+  }, [path, pinnedRef, reload])
 
   const { selection, selectLine, rootRef } = useLineSelection(content !== null && activeTab === 'code')
 
@@ -400,6 +406,16 @@ export default function FileViewer({ path, pinnedRef }: Props) {
         )}
         {meta.kind === 'text' && activeTab === 'blame' && (
           <BlameView path={path} wrap={wrap} pinnedRef={pinnedRef} />
+        )}
+        {meta.kind === 'pdf' && (
+          <PdfPreview
+            key={`${path}\n${pinnedRef ?? ''}\n${meta.mtime}`}
+            url={rawUrl(path, pinnedRef)}
+            size={meta.size}
+            filename={filename}
+            pinned={!!pinnedRef}
+            onReload={() => setReload((n) => n + 1)}
+          />
         )}
         {meta.kind === 'image' && (
           <img src={rawUrl(path, pinnedRef)} alt={filename} />

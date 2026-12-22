@@ -50,4 +50,5 @@ These are intentionally deferred:
 - Tree pagination per folder
 - Multi-user accounts (a single optional shared password exists)
 - Uploading several files or folders at once, drag-and-drop, moving between folders and a trash (saving, creating, renaming, deleting and uploading one file with `--write` exist)
-- PDF, Office, video, audio preview
+- Office, video, audio preview
+- PDF text selection, search, links and password entry (PDFs can be read, not interacted with)
