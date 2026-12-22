@@ -1397,6 +1397,20 @@ The PDF preview SHALL provide zoom-out, zoom-in and fit-width buttons with touch
 - **WHEN** the user drags with one finger
 - **THEN** the view scrolls as normal
 
+### Requirement: PDF full screen
+
+The PDF preview SHALL have a button with a touch target of at least 44px that makes the viewer, its toolbar included, cover the whole viewport, and the same button SHALL leave full screen. Full screen SHALL be a history entry on the same URL, so that browser Back leaves it. `Escape` SHALL leave full screen without also navigating up a folder.
+
+#### Scenario: Read a PDF full screen on a phone
+
+- **WHEN** the user taps the full screen button
+- **THEN** the viewer covers the whole viewport
+
+#### Scenario: Back leaves full screen
+
+- **WHEN** the viewer is full screen and the user presses Back
+- **THEN** the normal file view returns and the URL is unchanged
+
 ### Requirement: PDF preview failures
 
 When a PDF cannot be shown, the viewer SHALL show a message saying why, with a Download button.

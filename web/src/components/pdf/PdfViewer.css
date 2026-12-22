@@ -11,6 +11,14 @@
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
+/* Over the whole app, the top bar and the drawer's scrim included. */
+.pdf-viewer.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  border: 0;
+  border-radius: 0;
+}
 .pdf-toolbar {
   display: flex;
   align-items: center;
@@ -71,8 +79,13 @@
   color: var(--fg);
   font-variant-numeric: tabular-nums;
 }
-.pdf-count {
+.pdf-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
+}
+.pdf-count {
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--bg-soft);

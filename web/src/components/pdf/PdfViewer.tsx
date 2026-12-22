@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import { FitWidthIcon, MinusIcon, PlusIcon } from '../icons'
+import { CollapseIcon, ExpandIcon, FitWidthIcon, MinusIcon, PlusIcon } from '../icons'
 import { openPdf, type PdfFailure } from './openPdf'
 import PdfPage from './PdfPage'
 import PdfProblem from './PdfProblem'
@@ -30,6 +31,25 @@ export default function PdfViewer({ url, size, filename, pinned, onReload }: Pdf
   const [near, setNear] = useState<ReadonlySet<number>>(new Set())
   const [page, setPage] = useState(1)
   const scroll = useRef<HTMLDivElement>(null)
+  // Full screen is a history entry, so the phone's Back button leaves it.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const full = !!(location.state as { pdfFull?: boolean } | null)?.pdfFull
+  const toggleFull = () => {
+    if (full) navigate(-1)
+    else navigate(location, { state: { ...location.state, pdfFull: true } })
+  }
+  useEffect(() => {
+    if (!full) return
+    // Capture, so that Escape does not also go up a folder.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      navigate(-1)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [full, navigate])
   const ready = !!opened && !failure
   const { zoom, zoomTo, keepPosition } = useZoom(scroll, ready, boxWidth)
 
@@ -112,7 +132,7 @@ export default function PdfViewer({ url, size, filename, pinned, onReload }: Pdf
   }
 
   return (
-    <div className="pdf-viewer">
+    <div className={`pdf-viewer${full ? ' is-full' : ''}`}>
       <div className="pdf-toolbar">
         <div className="pdf-zoom" role="group" aria-label="Zoom">
           <button
@@ -148,11 +168,22 @@ export default function PdfViewer({ url, size, filename, pinned, onReload }: Pdf
         >
           <FitWidthIcon width={18} height={18} />
         </button>
-        {ready && (
-          <span className="pdf-count" aria-live="polite">
-            {page} / {pageCount}
-          </span>
-        )}
+        <span className="pdf-end">
+          {ready && (
+            <span className="pdf-count" aria-live="polite">
+              {page} / {pageCount}
+            </span>
+          )}
+          <button
+            type="button"
+            className="pdf-btn pdf-fit"
+            aria-label={full ? 'Exit full screen' : 'Full screen'}
+            title={full ? 'Exit full screen' : 'Full screen'}
+            onClick={toggleFull}
+          >
+            {full ? <CollapseIcon width={18} height={18} /> : <ExpandIcon width={18} height={18} />}
+          </button>
+        </span>
       </div>
       <div className="pdf-frame">
         <div ref={scroll} className="pdf-scroll" tabIndex={0} aria-label="PDF pages" onScroll={onScroll}>

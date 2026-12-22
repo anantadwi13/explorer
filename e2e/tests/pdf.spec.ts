@@ -282,3 +282,32 @@ test('the policy does not get in the way of the theme, markdown or the editor', 
   await page.getByRole('button', { name: 'Edit' }).click()
   await expect(page.locator('.cm-content')).toBeVisible()
 })
+
+test('full screen covers the page and Back or Escape leaves it', async ({ page }) => {
+  await watch(page)
+  await page.setViewportSize({ width: 390, height: 760 })
+  await open(page, 'sample.pdf')
+  const viewer = page.locator('.pdf-viewer')
+  const height = async () => (await viewer.boundingBox())!.height
+  await expect.poll(() => inked(page)).toBe(true)
+  const url = page.url()
+
+  await page.getByRole('button', { name: 'Full screen' }).click()
+  await expect.poll(height).toBe(760)
+  await page.goBack()
+  await expect.poll(height).toBeLessThan(600)
+  expect(page.url()).toBe(url)
+
+  await page.getByRole('button', { name: 'Full screen' }).click()
+  await expect.poll(height).toBe(760)
+  await page.keyboard.press('Escape')
+  await expect.poll(height).toBeLessThan(600)
+  expect(page.url()).toBe(url)
+
+  await page.getByRole('button', { name: 'Full screen' }).click()
+  await expect.poll(height).toBe(760)
+  await page.getByRole('button', { name: 'Exit full screen' }).click()
+  await expect.poll(height).toBeLessThan(600)
+  expect(page.url()).toBe(url)
+  expect(problems).toEqual([])
+})

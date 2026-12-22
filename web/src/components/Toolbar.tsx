@@ -4,6 +4,7 @@ import Breadcrumbs from './Breadcrumbs'
 import SearchBox from './SearchBox'
 import SettingsMenu from './SettingsMenu'
 import AddButton from './fsops/AddButton'
+import { viewedEntry } from './fsops/paths'
 import BranchPicker from '../git/BranchPicker'
 import ChangesBadge from '../git/ChangesBadge'
 import { useSidebarHidden } from '../hooks/useSidebarHidden'
@@ -16,7 +17,7 @@ export default function Toolbar() {
   const [sidebarHidden, setSidebarHidden] = useSidebarHidden()
   const sidebarLabel = sidebarHidden ? 'Show sidebar' : 'Hide sidebar'
 
-  const path = currentPath(location.pathname)
+  const path = viewedEntry(location.pathname)?.path ?? ''
   // Search only shows on web-ui folder routes. On /git/* and file routes
   // the breadcrumb + git surface (BranchPicker/ChangesBadge) still render,
   // but the search field would have nothing to filter.
@@ -57,14 +58,6 @@ export default function Toolbar() {
       </div>
     </div>
   )
-}
-
-function currentPath(pathname: string): string {
-  if (pathname === '/') return ''
-  if (pathname.startsWith('/view/')) {
-    return pathname.slice('/view/'.length).replace(/\/$/, '')
-  }
-  return ''
 }
 
 function isGitRoute(pathname: string): boolean {
